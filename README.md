@@ -1,0 +1,152 @@
+# LorePort for Statamic
+
+Newsletter signup forms for authors, connected to [LorePort](https://loreport.ca).
+
+- **A signup form tag:** `{{ loreport:form }}`, in a card or plain look, stacked or on one line, matching your site's fonts and colours.
+- **A "LorePort list" field** for blueprints, so each book or series page can sign readers up to its own list.
+- **Statamic forms:** add a "subscribe" checkbox to any form (a contact form, say). People who tick it are signed up; people who don't, never are.
+- **A LorePort page in the control panel:** each list's subscribers, recent newsletters with opens and clicks, and your plan's usage.
+
+Signups go to LorePort the same way its own forms do: double opt-in where the list uses it, and a consent record with the reader's IP address, browser and the wording they agreed to. If LorePort can't be reached, signups wait on your site and are retried for up to a week.
+
+Requires Statamic 6 (Laravel 12 or 13) and PHP 8.2 or newer. Free; MIT licence.
+
+## Install
+
+```sh
+composer require loreport/statamic
+```
+
+In LorePort, go to **Settings → API and webhooks** and create a key with the **lists:read** and **signups:write** permissions. Add **newsletters:read** (and **usage:read**) to see newsletter results and usage in the control panel. Then add the key to your site's `.env`:
+
+```ini
+LOREPORT_API_KEY=lp_...
+```
+
+The key stays on your server. It isn't stored in the addon settings, which Statamic saves to a file that is usually committed to git.
+
+Then, in the control panel, open **Addons → LorePort → Settings** and choose a **default list**.
+
+## The signup form
+
+```antlers
+{{ loreport:form }}
+```
+
+| Parameter | |
+|---|---|
+| `list` | A list ID, or a LorePort list field: `:list="newsletter_list"`. Defaults to the list in Settings. |
+| `title` | A heading above the form. |
+| `description` | A line under the heading. |
+| `button` | The button text. Default "Subscribe". |
+| `name` | `false` to ask for the email address only. |
+| `layout` | `stacked` (default) or `inline`: email and button on one line, stacking on phones. |
+| `style` | `card` (default, a soft panel) or `plain` (just the fields, for footers and sidebars). |
+| `class` | Extra CSS classes. |
+| `assets` | `false` to leave out the addon's stylesheet and script, if you style the form yourself. |
+
+```antlers
+{{ loreport:form
+    title="Get the next chapter first"
+    description="New books, early chapters and the occasional giveaway."
+    layout="inline"
+    name="false"
+}}
+```
+
+The form works without JavaScript. With it, the form is sent in the background and the answer appears in place.
+
+### Styling
+
+The form takes its fonts and text colour from your site, and every rule has zero specificity (`:where()`), so your own CSS always wins. To adjust it, set these on `.loreport-signup` (or any parent):
+
+```css
+.loreport-signup {
+    --loreport-accent: #7c3aed;       /* button and focus ring */
+    --loreport-accent-text: #fff;     /* text on the button */
+    --loreport-radius: 16px;          /* the card's corners */
+    --loreport-field-radius: 999px;   /* fields and button: pill-shaped */
+}
+```
+
+### Your own markup
+
+As a tag pair, `loreport:form` gives your markup what it needs:
+
+```antlers
+{{ loreport:form list="LIST_ID" }}
+    <form method="post" action="{{ action }}">
+        {{ fields }}
+        <label>Email <input type="email" name="{{ email_field }}" required></label>
+        <label>Name <input type="text" name="{{ name_field }}"></label>
+        <button>Join</button>
+        <small>{{ consent }}</small>
+        {{ if message }}<p>{{ message }}</p>{{ /if }}
+    </form>
+{{ /loreport:form }}
+```
+
+`{{ fields }}` holds the hidden fields (the signed token and the spam trap): keep it inside the form.
+
+## A list per entry
+
+Add a **LorePort list** field to a blueprint (for example `newsletter_list` on your books), then:
+
+```antlers
+{{ loreport:form :list="newsletter_list" }}
+```
+
+Entries without a list chosen use the default list.
+
+## Statamic forms
+
+1. Add a **Checkboxes** or **Toggle** field to the form, for example handle `subscribe` with the option "Email me news about new books".
+2. In **Addons → LorePort → Settings → Statamic forms**, add the form, choose its list, and enter the consent field's handle. If your fields aren't called `email` and `name`, enter their handles too (`first_name, last_name` works for the name).
+
+Only submissions with the box ticked are signed up, after Statamic's own validation and honeypot.
+
+## Spam and limits
+
+Signup forms use a hidden honeypot field, a signed token that also spots bots posting within two seconds, and a limit of five signups per IP address in ten minutes (`config/loreport.php`). They don't use Laravel's CSRF token, which goes stale on statically cached pages, so the form works with full static caching.
+
+## When LorePort can't be reached
+
+The reader is thanked and the signup is kept in `storage/app/loreport/signup-queue.json`, then retried with growing waits for up to a week:
+
+- by the scheduler every five minutes (`php artisan schedule:run` in cron), or by hand with `php please loreport:retry`;
+- and, on sites without the scheduler, whenever the next signup goes through.
+
+The control panel page shows how many are waiting.
+
+## Privacy
+
+Signups send the reader's email address, name (if given), IP address and browser to LorePort to record their consent. Suggested privacy-policy wording:
+
+> When you sign up for our newsletter, your email address, name, IP address and browser are sent to LorePort, our newsletter service, to send you the newsletter and keep a record of your consent. If LorePort can't be reached at that moment, these details are kept on this website for up to a week until they can be sent.
+
+## Configuration
+
+Publish the config file to change the defaults:
+
+```sh
+php artisan vendor:publish --tag=loreport-config
+```
+
+| | |
+|---|---|
+| `LOREPORT_API_KEY` | Your API key. |
+| `LOREPORT_API_URL` | LorePort's address. Change it only to test against a development copy. |
+| `timeout` | Seconds to wait for LorePort (8). |
+| `signups_per_ip` | Signups per IP address in ten minutes (5). |
+| `retry_days` | How long waiting signups are retried (7). |
+
+## Permissions
+
+Super users see everything. For other roles, **View LorePort lists and newsletters** shows the control panel page, and **Edit LorePort settings** allows changing the settings.
+
+## Developing
+
+```sh
+composer install
+vendor/bin/phpunit
+```

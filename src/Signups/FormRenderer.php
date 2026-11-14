@@ -1,0 +1,58 @@
+<?php
+
+namespace LorePort\Statamic\Signups;
+
+use LorePort\Statamic\Client;
+
+/**
+ * Builds the signup form's HTML. Plain Laravel, no Statamic: LorePort's own
+ * author sites reuse it.
+ */
+class FormRenderer
+{
+    private int $count = 0;
+
+    public function __construct(private Client $client)
+    {
+    }
+
+    /**
+     * @param  array{list: string, title?: string, description?: string, button?: string, name?: bool, layout?: string, style?: string, class?: string, source?: string}  $options
+     */
+    public function render(array $options): string
+    {
+        $listId = (string) $options['list'];
+        $this->count++;
+        $id = 'loreport-signup-'.$this->count;
+        $list = $this->client->findList($listId);
+
+        $status = request()->query('loreport_form') === $id ? (string) request()->query('loreport_status', '') : '';
+        $status = in_array($status, ['pending', 'subscribed', 'already', 'queued', 'refused', 'invalid', 'limited', 'error'], true) ? $status : '';
+
+        return view('loreport::form', [
+            'id' => $id,
+            'action' => self::actionUrl('signup'),
+            'token' => FormToken::make($listId),
+            'source' => mb_substr((string) ($options['source'] ?? ''), 0, 80),
+            'title' => trim((string) ($options['title'] ?? '')),
+            'description' => trim((string) ($options['description'] ?? '')),
+            'button' => trim((string) ($options['button'] ?? '')) ?: __('Subscribe'),
+            'showName' => (bool) ($options['name'] ?? true),
+            'layout' => ($options['layout'] ?? '') === 'inline' ? 'inline' : 'stacked',
+            'style' => ($options['style'] ?? '') === 'plain' ? 'plain' : 'card',
+            'class' => trim(preg_replace('/[^A-Za-z0-9_ -]/', '', (string) ($options['class'] ?? ''))),
+            'consent' => trim((string) ($list['consent_text'] ?? '')),
+            'status' => $status,
+            // The stylesheet and script once per page, with the first form.
+            'assets' => $this->count === 1 && ($options['assets'] ?? true),
+            'cssUrl' => self::actionUrl('form.css').'?v='.Client::VERSION,
+            'jsUrl' => self::actionUrl('form.js').'?v='.Client::VERSION,
+        ])->render();
+    }
+
+    /** Addresses under Statamic's action prefix, such as /!/loreport/signup. */
+    public static function actionUrl(string $path): string
+    {
+        return url(trim((string) config('statamic.routes.action', '!'), '/').'/loreport/'.$path);
+    }
+}

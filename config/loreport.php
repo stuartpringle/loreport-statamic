@@ -1,0 +1,34 @@
+<?php
+
+return [
+
+    /*
+    | Your LorePort API key (Settings → API and webhooks in LorePort). It needs
+    | the "lists:read" and "signups:write" permissions, plus "newsletters:read"
+    | for newsletter results in the control panel. Keep it in .env, never in
+    | the addon settings, which Statamic saves to a file that is usually in git.
+    */
+    'api_key' => env('LOREPORT_API_KEY'),
+
+    /*
+    | Where LorePort is. Change it only to test against a development copy.
+    */
+    'api_url' => env('LOREPORT_API_URL', 'https://loreport.ca'),
+
+    /*
+    | Seconds to wait for LorePort before giving up and retrying the signup later.
+    */
+    'timeout' => 8,
+
+    /*
+    | Signups from one IP address in ten minutes, before the form asks the
+    | reader to wait.
+    */
+    'signups_per_ip' => 5,
+
+    /*
+    | How long a signup that couldn't reach LorePort is kept and retried.
+    */
+    'retry_days' => 7,
+
+];

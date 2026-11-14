@@ -1,0 +1,55 @@
+{
+    "name": "loreport/statamic",
+    "description": "Newsletter signup forms for authors: connect Statamic to LorePort, with a signup form tag, a list fieldtype, Statamic Forms opt-ins and list stats in the control panel.",
+    "type": "statamic-addon",
+    "license": "MIT",
+    "keywords": [
+        "statamic",
+        "newsletter",
+        "signup",
+        "email",
+        "authors",
+        "loreport"
+    ],
+    "homepage": "https://loreport.ca",
+    "support": {
+        "docs": "https://loreport.ca/docs/api",
+        "source": "https://github.com/stuartpringle/loreport-statamic",
+        "issues": "https://github.com/stuartpringle/loreport-statamic/issues"
+    },
+    "require": {
+        "php": "^8.2",
+        "statamic/cms": "^6.0"
+    },
+    "require-dev": {
+        "orchestra/testbench": "^10.0 || ^11.0",
+        "phpunit/phpunit": "^11.0 || ^12.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "LorePort\\Statamic\\": "src"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "LorePort\\Statamic\\Tests\\": "tests"
+        }
+    },
+    "extra": {
+        "statamic": {
+            "name": "LorePort",
+            "slug": "loreport",
+            "description": "Newsletter signup forms for authors, connected to LorePort."
+        },
+        "laravel": {
+            "providers": [
+                "LorePort\\Statamic\\ServiceProvider"
+            ]
+        }
+    },
+    "config": {
+        "sort-packages": true
+    },
+    "minimum-stability": "dev",
+    "prefer-stable": true
+}

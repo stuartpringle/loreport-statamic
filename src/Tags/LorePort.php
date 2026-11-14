@@ -1,0 +1,102 @@
+<?php
+
+namespace LorePort\Statamic\Tags;
+
+use LorePort\Statamic\Client;
+use LorePort\Statamic\Settings;
+use LorePort\Statamic\Signups\FormRenderer;
+use LorePort\Statamic\Signups\FormToken;
+use Statamic\Facades\User;
+use Statamic\Tags\Tags;
+
+/**
+ * {{ loreport:form }}: a signup form.
+ *
+ * Parameters (all optional):
+ *   list         a list ID, or a "LorePort list" field (:list="newsletter_list"); defaults to the one in Settings
+ *   title        a heading above the form
+ *   description  a line under the heading
+ *   button       the button text (default "Subscribe")
+ *   name         false to ask for the email address only
+ *   layout       stacked (default) or inline (email and button on one line)
+ *   style        card (default) or plain
+ *   class        extra CSS classes
+ *   assets       false to leave out the stylesheet and script (if you include them yourself)
+ *
+ * As a tag pair, {{ loreport:form }} ... {{ /loreport:form }} gives your own
+ * markup the variables it needs: action, token, field names, consent, and
+ * {{ fields }} for the hidden ones. See the README.
+ */
+class LorePort extends Tags
+{
+    protected static $handle = 'loreport';
+
+    /** {{ loreport }} is the same as {{ loreport:form }}. */
+    public function index()
+    {
+        return $this->form();
+    }
+
+    public function form()
+    {
+        $listId = Settings::listId($this->params->get('list')) ?: Settings::defaultList();
+        $client = app(Client::class);
+
+        if (! $client->configured() || $listId === '') {
+            return $this->setupNotice();
+        }
+
+        if ($this->isPair) {
+            $list = $client->findList($listId);
+            $token = FormToken::make($listId);
+
+            return $this->parse([
+                'action' => FormRenderer::actionUrl('signup'),
+                'token' => $token,
+                'email_field' => 'loreport_email',
+                'name_field' => 'loreport_name',
+                'consent' => (string) ($list['consent_text'] ?? ''),
+                'list_name' => (string) ($list['name'] ?? ''),
+                'status' => in_array(request()->query('loreport_status'), ['pending', 'subscribed', 'already', 'queued', 'refused', 'invalid', 'limited', 'error'], true) ? request()->query('loreport_status') : '',
+                'message' => request()->query('loreport_status') ? \LorePort\Statamic\Signups\Signups::message((string) request()->query('loreport_status')) : '',
+                'fields' => '<input type="hidden" name="loreport_token" value="'.e($token).'">'
+                    .'<input type="hidden" name="loreport_source" value="'.e($this->source()).'">'
+                    .'<div style="position:absolute;left:-9999px" aria-hidden="true"><input type="text" name="loreport_website" tabindex="-1" autocomplete="off"></div>',
+            ]);
+        }
+
+        return app(FormRenderer::class)->render([
+            'list' => $listId,
+            'title' => (string) $this->params->get('title', ''),
+            'description' => (string) $this->params->get('description', ''),
+            'button' => (string) $this->params->get('button', ''),
+            'name' => $this->params->bool('name', true),
+            'layout' => (string) $this->params->get('layout', 'stacked'),
+            'style' => (string) $this->params->get('style', 'card'),
+            'class' => (string) $this->params->get('class', ''),
+            'assets' => $this->params->bool('assets', true),
+            'source' => $this->source(),
+        ]);
+    }
+
+    /** The page the form is on, recorded with the signup (for example "/books/starling"). */
+    private function source(): string
+    {
+        $url = $this->context->get('url');
+        $url = is_object($url) && method_exists($url, 'value') ? $url->value() : $url;
+
+        return is_string($url) ? $url : '/'.ltrim(request()->path(), '/');
+    }
+
+    /** Only people who can change settings see why the form isn't showing. */
+    private function setupNotice(): string
+    {
+        if (! User::current()?->can('edit '.Settings::PACKAGE.' settings')) {
+            return '';
+        }
+
+        return '<p class="loreport-signup__setup" style="padding:.75em 1em;border:1px dashed currentColor;border-radius:8px;opacity:.8">'
+            .e(__('LorePort signup form: add LOREPORT_API_KEY to .env and choose a default list in the control panel (Addons → LorePort → Settings), or give the tag a list. Only people who can change the settings see this.'))
+            .'</p>';
+    }
+}

@@ -1,0 +1,99 @@
+<?php
+
+namespace LorePort\Statamic\Http\Controllers;
+
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Routing\Controller;
+use Illuminate\Support\Facades\RateLimiter;
+use LorePort\Statamic\Client;
+use LorePort\Statamic\Signups\FormToken;
+use LorePort\Statamic\Signups\Signups;
+use Symfony\Component\HttpFoundation\Response;
+
+/**
+ * POST /!/loreport/signup: a signup form was sent. Works with and without
+ * JavaScript (JSON for the script, a redirect back for a plain form post).
+ */
+class SignupController extends Controller
+{
+    public function store(Request $request, Signups $signups, Client $client): JsonResponse|RedirectResponse
+    {
+        $token = FormToken::read((string) $request->input('loreport_token', ''));
+        $email = trim((string) $request->input('loreport_email', ''));
+        $name = trim((string) $request->input('loreport_name', ''));
+
+        if ($token === null) {
+            $status = 'error';
+        } elseif ((string) $request->input('loreport_website', '') !== '' || now()->getTimestamp() - $token['shown_at'] < FormToken::MIN_SECONDS) {
+            $status = 'subscribed'; // A bot: pretend it worked, send nothing.
+        } elseif (! filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            $status = 'invalid';
+        } elseif ($this->tooMany($request)) {
+            $status = 'limited';
+        } else {
+            $page = preg_replace('/[^A-Za-z0-9\/_.:-]/', '', (string) $request->input('loreport_source', ''));
+            $status = $signups->submit([
+                'email' => $email,
+                'name' => $name,
+                'list_id' => $token['list_id'],
+                'ip' => $request->ip(),
+                'user_agent' => (string) $request->userAgent(),
+                'source' => 'statamic:form'.($page !== '' ? ':'.$page : ''),
+                'consent_text' => $client->findList($token['list_id'])['consent_text'] ?? null,
+            ]);
+        }
+
+        if ($request->expectsJson()) {
+            return response()->json(
+                ['status' => $status, 'message' => Signups::message($status)],
+                in_array($status, Signups::GOOD, true) ? 200 : 400,
+            );
+        }
+
+        return redirect()->to($this->back($request, $status));
+    }
+
+    /** The CSS and script for the form, cached by browsers for a year (the URL carries the version). */
+    public function asset(string $file): Response
+    {
+        $files = ['form.css' => 'text/css', 'form.js' => 'text/javascript'];
+        abort_unless(isset($files[$file]), 404);
+
+        return response()->file(__DIR__.'/../../../resources/dist/'.$file, [
+            'Content-Type' => $files[$file].'; charset=utf-8',
+            'Cache-Control' => 'public, max-age=31536000, immutable',
+        ]);
+    }
+
+    /** At most a few signups per IP address in ten minutes. */
+    private function tooMany(Request $request): bool
+    {
+        $key = 'loreport-signup:'.sha1((string) $request->ip());
+        if (RateLimiter::tooManyAttempts($key, (int) config('loreport.signups_per_ip', 5))) {
+            return true;
+        }
+        RateLimiter::hit($key, 600);
+
+        return false;
+    }
+
+    /** Back to the page the form was on (on this site only), showing the answer. */
+    private function back(Request $request, string $status): string
+    {
+        $previous = (string) $request->headers->get('referer', '');
+        if ($previous === '' || parse_url($previous, PHP_URL_HOST) !== $request->getHost()) {
+            $previous = url('/');
+        }
+
+        $form = preg_replace('/[^a-z0-9-]/', '', (string) $request->input('loreport_form', ''));
+        $base = strtok($previous, '#');
+        [$path, $query] = array_pad(explode('?', $base, 2), 2, '');
+        parse_str($query, $params);
+        unset($params['loreport_status'], $params['loreport_form']);
+        $params += ['loreport_status' => $status, 'loreport_form' => $form];
+
+        return $path.'?'.http_build_query($params).($form !== '' ? '#'.$form : '');
+    }
+}

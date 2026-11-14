@@ -1,0 +1,120 @@
+<?php
+
+namespace LorePort\Statamic;
+
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
+
+/**
+ * A small client for LorePort's API, version 1 (https://loreport.ca/docs/api).
+ * Every call is made from the server with the site's API key; the key never
+ * reaches a browser.
+ *
+ * Plain Laravel, no Statamic: LorePort's own author sites reuse it.
+ */
+class Client
+{
+    public const VERSION = '0.1.0';
+
+    private const LISTS_CACHE = 'loreport.lists';
+
+    public function __construct(
+        private ?string $key = null,
+        private ?string $baseUrl = null,
+    ) {
+    }
+
+    public function key(): string
+    {
+        return trim((string) ($this->key ?? config('loreport.api_key')));
+    }
+
+    public function baseUrl(): string
+    {
+        return rtrim((string) ($this->baseUrl ?? config('loreport.api_url', 'https://loreport.ca')), '/');
+    }
+
+    public function configured(): bool
+    {
+        return $this->key() !== '';
+    }
+
+    /**
+     * Calls the API.
+     *
+     * @return array{status: int, body: array, error: string|null} status 0 means LorePort couldn't be reached.
+     */
+    public function request(string $method, string $path, ?array $body = null): array
+    {
+        if (! $this->configured()) {
+            return ['status' => 0, 'body' => [], 'error' => 'No LorePort API key is set (LOREPORT_API_KEY in .env).'];
+        }
+
+        try {
+            $request = Http::withToken($this->key())
+                ->acceptJson()
+                ->withUserAgent('LorePort-Statamic/'.self::VERSION.'; '.url('/'))
+                ->timeout((int) config('loreport.timeout', 8))
+                ->withoutRedirecting();
+
+            $response = $body === null
+                ? $request->send($method, $this->baseUrl().'/api/v1/'.ltrim($path, '/'))
+                : $request->asJson()->send($method, $this->baseUrl().'/api/v1/'.ltrim($path, '/'), ['json' => $body]);
+        } catch (ConnectionException $e) {
+            return ['status' => 0, 'body' => [], 'error' => $e->getMessage()];
+        }
+
+        $decoded = $response->json();
+        $decoded = is_array($decoded) ? $decoded : [];
+        $status = $response->status();
+
+        return [
+            'status' => $status,
+            'body' => $decoded,
+            'error' => $status >= 400 ? (string) ($decoded['error']['message'] ?? "HTTP {$status}") : null,
+        ];
+    }
+
+    /**
+     * The account's lists, cached for ten minutes. If LorePort can't be
+     * reached, the last lists seen are used.
+     *
+     * @return list<array{id: string, name: string, double_opt_in?: bool, consent_text?: string|null}>
+     */
+    public function lists(bool $fresh = false): array
+    {
+        $cached = Cache::get(self::LISTS_CACHE);
+        if (! $fresh && is_array($cached) && Cache::has(self::LISTS_CACHE.'.fresh')) {
+            return $cached;
+        }
+
+        $response = $this->request('GET', 'lists');
+        if ($response['status'] !== 200) {
+            return is_array($cached) ? $cached : [];
+        }
+
+        $lists = array_values(array_filter((array) ($response['body']['data'] ?? []), fn ($list) => is_array($list) && isset($list['id'])));
+        Cache::forever(self::LISTS_CACHE, $lists);
+        Cache::put(self::LISTS_CACHE.'.fresh', true, now()->addMinutes(10));
+
+        return $lists;
+    }
+
+    public function findList(string $id): ?array
+    {
+        foreach ($this->lists() as $list) {
+            if (($list['id'] ?? null) === $id) {
+                return $list;
+            }
+        }
+
+        return null;
+    }
+
+    public function forgetLists(): void
+    {
+        Cache::forget(self::LISTS_CACHE);
+        Cache::forget(self::LISTS_CACHE.'.fresh');
+    }
+}

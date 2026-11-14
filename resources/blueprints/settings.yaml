@@ -1,0 +1,69 @@
+tabs:
+  main:
+    display: Settings
+    sections:
+      -
+        display: 'Signup forms'
+        instructions: 'The API key goes in .env as LOREPORT_API_KEY, not here (these settings are saved to a file that is usually in git).'
+        fields:
+          -
+            handle: default_list
+            field:
+              type: loreport_list
+              display: 'Default list'
+              instructions: 'Used by {{ loreport:form }} when the tag doesn''t name a list.'
+              placeholder: 'Choose a list'
+      -
+        display: 'Statamic forms'
+        instructions: 'Sign people up when they send one of this site''s forms and tick its consent checkbox. Add a checkbox or toggle field to the form first (for example "subscribe", labelled "Email me news about new books"). People who don''t tick it are never signed up.'
+        fields:
+          -
+            handle: forms
+            field:
+              type: grid
+              display: Forms
+              mode: stacked
+              add_row: 'Add a form'
+              fields:
+                -
+                  handle: form
+                  field:
+                    type: form
+                    display: Form
+                    max_items: 1
+                    validate:
+                      - required
+                    width: 50
+                -
+                  handle: list
+                  field:
+                    type: loreport_list
+                    display: List
+                    validate:
+                      - required
+                    width: 50
+                -
+                  handle: consent_field
+                  field:
+                    type: text
+                    display: 'Consent field'
+                    instructions: 'The handle of the checkbox or toggle people tick to subscribe.'
+                    default: subscribe
+                    validate:
+                      - required
+                    width: 33
+                -
+                  handle: email_field
+                  field:
+                    type: text
+                    display: 'Email field'
+                    default: email
+                    width: 33
+                -
+                  handle: name_field
+                  field:
+                    type: text
+                    display: 'Name field'
+                    instructions: 'Or several, such as "first_name, last_name".'
+                    default: name
+                    width: 33
