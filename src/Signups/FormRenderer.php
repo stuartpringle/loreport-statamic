@@ -27,7 +27,7 @@ class FormRenderer
         $list = $this->client->findList($listId);
 
         $status = request()->query('loreport_form') === $id ? (string) request()->query('loreport_status', '') : '';
-        $status = in_array($status, ['pending', 'subscribed', 'already', 'queued', 'refused', 'invalid', 'limited', 'error'], true) ? $status : '';
+        $status = in_array($status, ['pending', 'subscribed', 'already', 'queued', 'refused', 'invalid', 'consent', 'limited', 'error'], true) ? $status : '';
 
         return view('loreport::form', [
             'id' => $id,
@@ -41,7 +41,7 @@ class FormRenderer
             'layout' => ($options['layout'] ?? '') === 'inline' ? 'inline' : 'stacked',
             'style' => ($options['style'] ?? '') === 'plain' ? 'plain' : 'card',
             'class' => trim(preg_replace('/[^A-Za-z0-9_ -]/', '', (string) ($options['class'] ?? ''))),
-            'consent' => trim((string) ($list['consent_text'] ?? '')),
+            'consent' => Signups::consentText($list),
             'status' => $status,
             // The stylesheet and script once per page, with the first form.
             'assets' => $this->count === 1 && ($options['assets'] ?? true),

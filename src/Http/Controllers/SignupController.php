@@ -30,6 +30,8 @@ class SignupController extends Controller
             $status = 'subscribed'; // A bot: pretend it worked, send nothing.
         } elseif (! filter_var($email, FILTER_VALIDATE_EMAIL)) {
             $status = 'invalid';
+        } elseif (! $request->boolean('loreport_consent')) {
+            $status = 'consent';
         } elseif ($this->tooMany($request)) {
             $status = 'limited';
         } else {
@@ -41,7 +43,7 @@ class SignupController extends Controller
                 'ip' => $request->ip(),
                 'user_agent' => (string) $request->userAgent(),
                 'source' => 'statamic:form'.($page !== '' ? ':'.$page : ''),
-                'consent_text' => $client->findList($token['list_id'])['consent_text'] ?? null,
+                'consent_text' => Signups::consentText($client->findList($token['list_id'])),
             ]);
         }
 

@@ -109,9 +109,18 @@ class Signups
             'queued' => __('Thank you! Your signup is on its way. If you need to confirm it, the email may take a little while.'),
             'refused' => __('Sorry, that address can\'t be signed up. Please get in touch if you think that\'s a mistake.'),
             'invalid' => __('Please enter a valid email address.'),
+            'consent' => __('Please tick the box to agree to the emails.'),
             'limited' => __('Please wait a few minutes and try again.'),
             default => __('Sorry, something went wrong. Please try again later.'),
         };
+    }
+
+    /** What the reader ticks to agree: the list's consent statement in LorePort, or a plain one. */
+    public static function consentText(?array $list): string
+    {
+        $text = trim((string) ($list['consent_text'] ?? ''));
+
+        return $text !== '' ? $text : __('Yes, email me news and updates from :site. I can unsubscribe at any time.', ['site' => config('app.name')]);
     }
 
     /** Trims, limits lengths and drops empty values, as the API expects. */

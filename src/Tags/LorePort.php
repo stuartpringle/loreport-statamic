@@ -55,9 +55,10 @@ class LorePort extends Tags
                 'token' => $token,
                 'email_field' => 'loreport_email',
                 'name_field' => 'loreport_name',
-                'consent' => (string) ($list['consent_text'] ?? ''),
+                'consent' => \LorePort\Statamic\Signups\Signups::consentText($list),
+                'consent_field' => 'loreport_consent',
                 'list_name' => (string) ($list['name'] ?? ''),
-                'status' => in_array(request()->query('loreport_status'), ['pending', 'subscribed', 'already', 'queued', 'refused', 'invalid', 'limited', 'error'], true) ? request()->query('loreport_status') : '',
+                'status' => in_array(request()->query('loreport_status'), ['pending', 'subscribed', 'already', 'queued', 'refused', 'invalid', 'consent', 'limited', 'error'], true) ? request()->query('loreport_status') : '',
                 'message' => request()->query('loreport_status') ? \LorePort\Statamic\Signups\Signups::message((string) request()->query('loreport_status')) : '',
                 'fields' => '<input type="hidden" name="loreport_token" value="'.e($token).'">'
                     .'<input type="hidden" name="loreport_source" value="'.e($this->source()).'">'

@@ -36,13 +36,16 @@
                 <label for="{{ $id }}-website">{{ __('Leave this empty') }}</label>
                 <input type="text" id="{{ $id }}-website" name="loreport_website" tabindex="-1" autocomplete="off">
             </div>
+            <p class="loreport-signup__consent">
+                <label class="loreport-optin">
+                    <input type="checkbox" name="loreport_consent" value="1" required>
+                    <span>{{ $consent }}</span>
+                </label>
+            </p>
             <p class="loreport-signup__submit">
                 <button type="submit" class="loreport-signup__button"><span class="loreport-signup__button-text">{{ $button }}</span></button>
             </p>
         </div>
-        @if ($consent !== '')
-            <p class="loreport-signup__consent">{{ $consent }}</p>
-        @endif
         <div class="loreport-signup__message{{ $status !== '' ? ($good ? ' is-good' : ' is-bad') : '' }}" role="status" aria-live="polite">
             <svg class="loreport-signup__check" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="11" fill="currentColor" opacity=".15"/><path d="M7 12.5l3.2 3.2L17 9" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
             <span class="loreport-signup__message-text">{{ $status !== '' ? \LorePort\Statamic\Signups\Signups::message($status) : '' }}</span>

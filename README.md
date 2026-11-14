@@ -54,7 +54,7 @@ Then, in the control panel, open **Addons → LorePort → Settings** and choose
 }}
 ```
 
-The form works without JavaScript. With it, the form is sent in the background and the answer appears in place.
+Readers tick an unticked consent checkbox showing the list's consent statement from LorePort (or a plain one if the list has none); the form isn't sent without it. The form works without JavaScript. With it, the form is sent in the background and the answer appears in place.
 
 ### Styling
 
@@ -80,13 +80,13 @@ As a tag pair, `loreport:form` gives your markup what it needs:
         <label>Email <input type="email" name="{{ email_field }}" required></label>
         <label>Name <input type="text" name="{{ name_field }}"></label>
         <button>Join</button>
-        <small>{{ consent }}</small>
+        <label><input type="checkbox" name="{{ consent_field }}" value="1" required> {{ consent }}</label>
         {{ if message }}<p>{{ message }}</p>{{ /if }}
     </form>
 {{ /loreport:form }}
 ```
 
-`{{ fields }}` holds the hidden fields (the signed token and the spam trap): keep it inside the form.
+`{{ fields }}` holds the hidden fields (the signed token and the spam trap): keep it inside the form. The consent checkbox is required: signups without it ticked are refused.
 
 ## A list per entry
 

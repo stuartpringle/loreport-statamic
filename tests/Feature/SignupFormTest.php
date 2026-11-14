@@ -18,6 +18,7 @@ class SignupFormTest extends TestCase
             'loreport_email' => 'reader@example.com',
             'loreport_name' => 'Sam',
             'loreport_source' => '/books/starling',
+            'loreport_consent' => '1',
         ];
 
         return $json
@@ -150,6 +151,18 @@ class SignupFormTest extends TestCase
 
         $this->fakeLorePort(['error' => ['code' => 'validation_failed', 'message' => 'Blocked', 'fields' => ['email' => ['Blocked']]]], 422);
         $this->signup()->assertStatus(400)->assertJson(['status' => 'refused']);
+    }
+
+    public function test_the_consent_box_must_be_ticked(): void
+    {
+        $this->fakeLorePort();
+        $this->settings(['default_list' => 'list_arc']);
+
+        $html = $this->antlers('{{ loreport:form }}');
+        $this->assertMatchesRegularExpression('/<input type="checkbox" name="loreport_consent" value="1" required>\s*<span>Yes, email me news and updates from /', $html, 'A list without its own statement gets a plain one.');
+
+        $this->signup(['loreport_consent' => ''])->assertStatus(400)->assertJson(['status' => 'consent']);
+        Http::assertNotSent(fn (Request $request) => str_ends_with($request->url(), '/signups'));
     }
 
     public function test_one_address_can_only_sign_up_a_few_times_in_ten_minutes(): void
