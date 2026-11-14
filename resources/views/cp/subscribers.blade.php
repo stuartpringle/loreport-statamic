@@ -139,17 +139,18 @@
                                 @endforeach
                             </select>
                         </label>
-                        <fieldset class="space-y-2 md:col-span-3">
+                        <div class="space-y-2 md:col-span-3">
                             <label class="flex items-start gap-2">
-                                <input type="radio" name="mode" value="confirm" class="mt-1" @checked(old('mode', 'confirm') === 'confirm')>
-                                <span><span class="font-medium">{{ __('Send them a confirmation email') }}</span><br><span class="text-gray-600 dark:text-gray-400">{{ __('They\'re added once they click the link (lists without double opt-in add them straight away).') }}</span></span>
+                                <input type="checkbox" name="consent" value="1" required class="mt-1" @checked(old('consent'))>
+                                <span class="font-medium">{{ __('They agreed to receive my emails') }}</span>
                             </label>
+                            <input type="text" name="consent_text" required value="{{ old('consent_text') }}" maxlength="1000" placeholder="{{ __('How they agreed, e.g. "Asked to join at the Toronto book fair, Nov 8"') }}" class="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 dark:border-gray-700 dark:bg-gray-900">
+                            <p class="text-gray-600 dark:text-gray-400">{{ __('Canadian (CASL) and EU (GDPR) law need their consent, and a record of how you got it. Don\'t add people from a contact list or a business card unless they asked to join.') }}</p>
                             <label class="flex items-start gap-2">
-                                <input type="radio" name="mode" value="agreed" class="mt-1" @checked(old('mode') === 'agreed')>
-                                <span><span class="font-medium">{{ __('They\'ve already agreed to receive my emails') }}</span><br><span class="text-gray-600 dark:text-gray-400">{{ __('Added as subscribed now. Canadian (CASL) and EU (GDPR) law need their consent: say how you got it.') }}</span></span>
+                                <input type="checkbox" name="confirm" value="1" class="mt-1" @checked(old('confirm'))>
+                                <span><span class="font-medium">{{ __('Ask them to confirm by email first') }}</span><br><span class="text-gray-600 dark:text-gray-400">{{ __('They\'re added once they click the link in LorePort\'s confirmation email.') }}</span></span>
                             </label>
-                            <input type="text" name="consent_text" value="{{ old('consent_text') }}" maxlength="1000" placeholder="{{ __('How they agreed, e.g. "Signed up at the Toronto book fair, Nov 8"') }}" class="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 dark:border-gray-700 dark:bg-gray-900">
-                        </fieldset>
+                        </div>
                         <div class="md:col-span-3"><ui-button type="submit" variant="primary" text="{{ __('Add') }}"></ui-button></div>
                     </form>
                 </ui-card-panel>

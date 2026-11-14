@@ -69,13 +69,15 @@ class SubscribersController extends CpController
             'email' => ['required', 'email', 'max:254'],
             'name' => ['nullable', 'string', 'max:255'],
             'list' => ['required', 'string', 'max:64'],
-            'mode' => ['required', 'in:confirm,agreed'],
-            'consent_text' => ['nullable', 'string', 'max:1000', 'required_if:mode,agreed'],
+            'consent' => ['accepted'],
+            'consent_text' => ['required', 'string', 'max:1000'],
+            'confirm' => ['nullable', 'boolean'],
         ], [
-            'consent_text.required_if' => __('Say how they agreed, for example "Asked to join at the Toronto book fair".'),
+            'consent.accepted' => __('You can only add people who agreed to receive your emails.'),
+            'consent_text.required' => __('Say how they agreed, for example "Asked to join at the Toronto book fair".'),
         ]);
 
-        $result = $subscribers->add($data['email'], $data['name'] ?? null, Settings::listId($data['list']), $data['mode'] === 'agreed', (string) ($data['consent_text'] ?? ''), $request->ip());
+        $result = $subscribers->add($data['email'], $data['name'] ?? null, Settings::listId($data['list']), $data['consent_text'], (bool) ($data['confirm'] ?? false));
         if ($result['ok']) {
             app(Stats::class)->forget();
         }

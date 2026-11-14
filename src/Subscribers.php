@@ -50,22 +50,24 @@ class Subscribers
     }
 
     /**
-     * Adds someone the author has consent from (subscribed straight away), or
-     * sends them LorePort's confirmation email like a signup form would.
+     * Adds someone who agreed to receive the author's emails, recording how
+     * they agreed. With $confirm, LorePort emails them a confirmation link
+     * first. (Never /signups: that records a signup on the website.)
      *
      * @return array{ok: bool, message: string}
      */
-    public function add(string $email, ?string $name, string $listId, bool $alreadyAgreed, string $consentText = '', ?string $ip = null): array
+    public function add(string $email, ?string $name, string $listId, string $howTheyAgreed, bool $confirm = false): array
     {
         $body = array_filter([
             'email' => trim($email),
             'name' => $name !== null && trim($name) !== '' ? trim($name) : null,
             'list_id' => $listId,
+            'consent' => true,
+            'consent_text' => trim($howTheyAgreed),
+            'confirm' => $confirm,
         ], fn ($value) => $value !== null);
 
-        $response = $alreadyAgreed
-            ? $this->client->request('POST', 'subscribers', $body + ['consent' => true] + (trim($consentText) !== '' ? ['consent_text' => trim($consentText)] : []))
-            : $this->client->request('POST', 'signups', $body + ['source' => 'statamic:control-panel'] + ($ip ? ['ip' => $ip] : []));
+        $response = $this->client->request('POST', 'subscribers', $body);
 
         if (in_array($response['status'], [200, 201], true)) {
             return ['ok' => true, 'message' => match ($response['body']['outcome'] ?? '') {

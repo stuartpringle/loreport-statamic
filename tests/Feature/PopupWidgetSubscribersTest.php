@@ -101,23 +101,20 @@ class PopupWidgetSubscribersTest extends TestCase
             ->assertSee('ARC reader');
     }
 
-    public function test_adding_someone_needs_how_they_agreed_or_sends_a_confirmation(): void
+    public function test_adding_someone_needs_their_agreement_and_how(): void
     {
         $this->fakeSubscribers();
         $this->author();
 
         $this->from(cp_route('loreport.subscribers.index'))
-            ->post(cp_route('loreport.subscribers.store'), ['email' => 'new@example.com', 'list' => 'list_fantasy', 'mode' => 'agreed'])
-            ->assertSessionHasErrors('consent_text');
+            ->post(cp_route('loreport.subscribers.store'), ['email' => 'new@example.com', 'list' => 'list_fantasy'])
+            ->assertSessionHasErrors(['consent', 'consent_text']);
 
-        $this->post(cp_route('loreport.subscribers.store'), ['email' => 'new@example.com', 'list' => 'list_fantasy', 'mode' => 'agreed', 'consent_text' => 'Toronto book fair'])
+        $this->post(cp_route('loreport.subscribers.store'), ['email' => 'new@example.com', 'list' => 'list_fantasy', 'consent' => '1', 'consent_text' => 'Toronto book fair', 'confirm' => '1'])
             ->assertSessionHas('loreport_success');
         Http::assertSent(fn (Request $request) => $request->method() === 'POST' && str_ends_with($request->url(), '/subscribers')
-            && $request['consent'] === true && $request['consent_text'] === 'Toronto book fair');
-
-        $this->post(cp_route('loreport.subscribers.store'), ['email' => 'other@example.com', 'list' => 'list_fantasy', 'mode' => 'confirm'])
-            ->assertSessionHas('loreport_success', 'other@example.com has been sent a confirmation email.');
-        Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/signups') && $request['email'] === 'other@example.com');
+            && $request['consent'] === true && $request['consent_text'] === 'Toronto book fair' && $request['confirm'] === true);
+        Http::assertNotSent(fn (Request $request) => str_ends_with($request->url(), '/signups'));
     }
 
     public function test_editing_tagging_and_unsubscribing(): void
@@ -145,7 +142,7 @@ class PopupWidgetSubscribersTest extends TestCase
 
         $this->get(cp_route('loreport.subscribers.index'))->assertOk()->assertDontSee('Add someone');
         $this->post(cp_route('loreport.subscribers.unsubscribe', 'sub_1'))->assertForbidden();
-        $this->post(cp_route('loreport.subscribers.store'), ['email' => 'x@example.com', 'list' => 'list_arc', 'mode' => 'confirm'])->assertForbidden();
+        $this->post(cp_route('loreport.subscribers.store'), ['email' => 'x@example.com', 'list' => 'list_arc', 'consent' => '1', 'consent_text' => 'Asked'])->assertForbidden();
 
         Http::assertNotSent(fn (Request $request) => $request->method() !== 'GET');
     }
