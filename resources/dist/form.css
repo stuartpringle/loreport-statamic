@@ -125,6 +125,11 @@
 	box-shadow: 0 0 0 3px color-mix(in srgb, var(--loreport-accent) 25%, transparent);
 }
 
+/* With the email field alone, it takes the whole row. */
+:where(.loreport-signup__fields:not(:has(.loreport-signup__field--name))) {
+	grid-template-columns: 1fr;
+}
+
 /* The button spans the row in the stacked layout. */
 :where(.loreport-signup__submit) {
 	grid-column: 1 / -1;
@@ -324,16 +329,27 @@
  * Popup: a <dialog> with the form inside. Its panel borrows the page's
  * background (form.js); set --loreport-popup-bg on the dialog to choose one.
  */
-:where(dialog.loreport-popup) {
+/* Real specificity here: themes space out page content (margins on every
+   block), and the dialog must stay centred whatever they do. */
+dialog.loreport-popup {
+	box-sizing: border-box;
 	width: min(34rem, calc(100vw - 2rem));
 	max-width: none;
+	height: fit-content;
 	max-height: calc(100dvh - 2rem);
-	margin: auto;
+	inset: 0;
+	/* !important: block themes zero the first and last child's margins with
+	   stronger selectors, which would pin the popup to the top. */
+	margin: auto !important;
 	padding: 0;
 	border: 0;
 	background: transparent;
 	color: inherit;
 	overflow: visible;
+}
+
+dialog.loreport-popup:not([open]) {
+	display: none;
 }
 
 dialog.loreport-popup::backdrop {
@@ -346,6 +362,7 @@ dialog.loreport-popup::backdrop {
 	max-height: calc(100dvh - 2rem);
 	overflow: auto;
 	padding: clamp(1.25rem, 4vw, 2rem);
+	border: 1px solid color-mix(in srgb, currentColor 12%, transparent);
 	border-radius: var(--loreport-radius, 14px);
 	background: var(--loreport-popup-bg, Canvas);
 	box-shadow: 0 24px 60px rgb(0 0 0 / .35);
