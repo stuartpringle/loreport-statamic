@@ -50,6 +50,22 @@ class FormRenderer
         ])->render();
     }
 
+    /**
+     * The form in a popup, opened by any [data-loreport-open] button or link
+     * to #loreport-popup, and on its own after $options['delay'] seconds.
+     */
+    public function renderPopup(array $options): string
+    {
+        $id = preg_replace('/[^A-Za-z0-9_-]/', '', (string) ($options['id'] ?? '')) ?: 'loreport-popup';
+
+        return view('loreport::popup', [
+            'popupId' => $id,
+            'delay' => max(0, (int) ($options['delay'] ?? 0)),
+            'label' => trim((string) ($options['title'] ?? '')) ?: __('Newsletter signup'),
+            'form' => $this->render(['style' => 'plain'] + $options),
+        ])->render();
+    }
+
     /** Addresses under Statamic's action prefix, such as /!/loreport/signup. */
     public static function actionUrl(string $path): string
     {

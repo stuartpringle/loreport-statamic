@@ -66,7 +66,12 @@ class LorePort extends Tags
             ]);
         }
 
-        return app(FormRenderer::class)->render([
+        return app(FormRenderer::class)->render($this->formOptions($listId));
+    }
+
+    private function formOptions(string $listId): array
+    {
+        return [
             'list' => $listId,
             'title' => (string) $this->params->get('title', ''),
             'description' => (string) $this->params->get('description', ''),
@@ -77,7 +82,43 @@ class LorePort extends Tags
             'class' => (string) $this->params->get('class', ''),
             'assets' => $this->params->bool('assets', true),
             'source' => $this->source(),
+        ];
+    }
+
+    /**
+     * {{ loreport:popup }}: the form in a popup. Put it once in the layout;
+     * buttons and links open it with data-loreport-open (or href="#loreport-popup").
+     * Takes the form's parameters, plus:
+     *   delay  seconds before it opens on its own (default 0: only when a button opens it);
+     *          once closed or signed up, it doesn't open on its own again for 30 days
+     *   id     to have more than one popup (data-loreport-open="that-id")
+     */
+    public function popup()
+    {
+        $listId = Settings::listId($this->params->get('list')) ?: Settings::defaultList();
+        if (! app(Client::class)->configured() || $listId === '') {
+            return $this->setupNotice();
+        }
+
+        return app(FormRenderer::class)->renderPopup($this->formOptions($listId) + [
+            'id' => (string) $this->params->get('id', 'loreport-popup'),
+            'delay' => $this->params->int('delay', 0),
         ]);
+    }
+
+    /**
+     * {{ loreport:popup_button }}: a button that opens the popup.
+     *   text   the button text (default "Get the newsletter"), or use it as a pair for your own content
+     *   class  your own classes (replaces the built-in look)
+     *   popup  which popup, if there's more than one
+     */
+    public function popupButton()
+    {
+        $text = $this->isPair ? (string) $this->parse() : e((string) $this->params->get('text', __('Get the newsletter')));
+        $class = preg_replace('/[^A-Za-z0-9_ :\/\[\]().-]/', '', (string) $this->params->get('class', 'loreport-popup-button'));
+        $popup = preg_replace('/[^A-Za-z0-9_-]/', '', (string) $this->params->get('popup', ''));
+
+        return '<button type="button" class="'.e($class).'" data-loreport-open="'.e($popup).'">'.$text.'</button>';
     }
 
     /** The page the form is on, recorded with the signup (for example "/books/starling"). */

@@ -5,7 +5,8 @@ Newsletter signup forms for authors, connected to [LorePort](https://loreport.ca
 - **A signup form tag:** `{{ loreport:form }}`, in a card or plain look, stacked or on one line, matching your site's fonts and colours.
 - **A "LorePort list" field** for blueprints, so each book or series page can sign readers up to its own list.
 - **Statamic forms:** add a "subscribe" checkbox to any form (a contact form, say). People who tick it are signed up; people who don't, never are.
-- **A LorePort page in the control panel:** each list's subscribers, recent newsletters with opens and clicks, and your plan's usage.
+- **A popup:** `{{ loreport:popup }}` once in your layout, opened by any button (`{{ loreport:popup_button }}`, or your own with `data-loreport-open`), and optionally on its own after a delay.
+- **LorePort in the control panel:** an overview (each list's subscribers, recent newsletters with opens, clicks, bounces and spam complaints, your plan's usage), a **Subscribers** page (search, filter, add someone, fix a name or email, tag, unsubscribe), and a **dashboard widget** with the newest subscribers.
 
 Signups go to LorePort the same way its own forms do: double opt-in where the list uses it, and a consent record with the reader's IP address, browser and the wording they agreed to. If LorePort can't be reached, signups wait on your site and are retried for up to a week.
 
@@ -17,7 +18,7 @@ Requires Statamic 6 (Laravel 12 or 13) and PHP 8.2 or newer. Free; MIT licence.
 composer require loreport/statamic
 ```
 
-In LorePort, go to **Settings → API and webhooks** and create a key with the **lists:read** and **signups:write** permissions. Add **newsletters:read** (and **usage:read**) to see newsletter results and usage in the control panel. Then add the key to your site's `.env`:
+In LorePort, go to **Settings → API and webhooks** and create a key with the **lists:read** and **signups:write** permissions. Add **newsletters:read**, **usage:read** and **subscribers:read** (plus **subscribers:write** to manage people) for everything in the control panel. Then add the key to your site's `.env`:
 
 ```ini
 LOREPORT_API_KEY=lp_...
@@ -88,6 +89,33 @@ As a tag pair, `loreport:form` gives your markup what it needs:
 
 `{{ fields }}` holds the hidden fields (the signed token and the spam trap): keep it inside the form. The consent checkbox is required: signups without it ticked are refused.
 
+## A popup
+
+Put the popup in your layout once (it takes the same parameters as `loreport:form`):
+
+```antlers
+{{ loreport:popup title="Join the newsletter" description="New books first, and the occasional giveaway." }}
+```
+
+Then open it from anywhere:
+
+```antlers
+{{ loreport:popup_button text="Get the newsletter" }}
+
+{{# Or your own button or link: #}}
+<button data-loreport-open class="my-button">Join the Signal</button>
+<a href="#loreport-popup">Newsletter</a>
+```
+
+| Popup parameter | |
+|---|---|
+| `delay` | Seconds before it opens on its own (default `0`: only from a button). Once someone closes it or signs up, it won't open on its own again for 30 days. |
+| `id` | For more than one popup: `id="books"`, opened with `data-loreport-open="books"`. |
+
+The popup closes with Escape, the close button or a click outside, keeps keyboard focus inside while open, and takes its background from your page (so it suits dark sites). To choose the background yourself: `dialog.loreport-popup { --loreport-popup-bg: #111827; }`.
+
+`loreport:popup_button` takes `text`, `class` (your own classes replace the built-in look) and `popup` (which popup). As a pair, its content becomes the button's.
+
 ## A list per entry
 
 Add a **LorePort list** field to a blueprint (for example `newsletter_list` on your books), then:
@@ -140,9 +168,21 @@ php artisan vendor:publish --tag=loreport-config
 | `signups_per_ip` | Signups per IP address in ten minutes (5). |
 | `retry_days` | How long waiting signups are retried (7). |
 
+## The control panel
+
+**Tools → LorePort** has an overview and a **Subscribers** page. Subscribers needs the API key's **subscribers:read** permission, and **subscribers:write** to add, edit, tag or unsubscribe people. Adding someone either sends them LorePort's confirmation email, or (if they've already agreed, say at a book fair) adds them straight away with a note of how they agreed, as Canadian and EU law require.
+
+For the **dashboard widget**, add it in `config/statamic/cp.php`:
+
+```php
+'widgets' => [
+    ['type' => 'loreport', 'width' => 50],   // 'count' => 5, 8 or 10 newest subscribers
+],
+```
+
 ## Permissions
 
-Super users see everything. For other roles, **View LorePort lists and newsletters** shows the control panel page, and **Edit LorePort settings** allows changing the settings.
+Super users see everything. For other roles, **View LorePort lists, newsletters and subscribers** shows the pages and widget, **Add, edit and unsubscribe subscribers** allows changes, and **Edit LorePort settings** allows changing the settings.
 
 ## Developing
 

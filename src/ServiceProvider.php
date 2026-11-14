@@ -10,6 +10,7 @@ use LorePort\Statamic\Signups\FormRenderer;
 use LorePort\Statamic\Signups\RetryQueue;
 use LorePort\Statamic\Signups\Signups;
 use LorePort\Statamic\Tags\LorePort;
+use LorePort\Statamic\Widgets\LorePortWidget;
 use Statamic\Events\SubmissionCreated;
 use Statamic\Facades\CP\Nav;
 use Statamic\Facades\Permission;
@@ -23,6 +24,8 @@ class ServiceProvider extends AddonServiceProvider
     protected $tags = [LorePort::class];
 
     protected $fieldtypes = [LorePortList::class];
+
+    protected $widgets = [LorePortWidget::class];
 
     protected $commands = [RetrySignups::class];
 
@@ -42,6 +45,8 @@ class ServiceProvider extends AddonServiceProvider
         $this->app->singleton(Client::class);
         $this->app->singleton(RetryQueue::class);
         $this->app->singleton(Signups::class);
+        $this->app->singleton(Stats::class);
+        $this->app->singleton(Subscribers::class);
         // One per request, so each form on a page gets its own number.
         $this->app->scoped(FormRenderer::class);
     }
@@ -49,7 +54,11 @@ class ServiceProvider extends AddonServiceProvider
     public function bootAddon(): void
     {
         Permission::extend(function () {
-            Permission::register('view loreport')->label('View LorePort lists and newsletters');
+            Permission::register('view loreport', function ($permission) {
+                $permission->label('View LorePort lists, newsletters and subscribers')->children([
+                    Permission::make('manage loreport subscribers')->label('Add, edit and unsubscribe subscribers'),
+                ]);
+            });
         });
 
         Nav::extend(function ($nav) {
@@ -57,7 +66,11 @@ class ServiceProvider extends AddonServiceProvider
                 ->section('Tools')
                 ->route('loreport.index')
                 ->icon('mail')
-                ->can('view loreport');
+                ->can('view loreport')
+                ->children([
+                    'Overview' => cp_route('loreport.index'),
+                    'Subscribers' => cp_route('loreport.subscribers.index'),
+                ]);
         });
     }
 

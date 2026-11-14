@@ -20,6 +20,7 @@
         @if ($canEditSettings && $settingsUrl)
             <ui-button href="{{ $settingsUrl }}" icon="cog" text="{{ __('Settings') }}"></ui-button>
         @endif
+        <ui-button href="{{ cp_route('loreport.subscribers.index') }}" icon="users" text="{{ __('Subscribers') }}"></ui-button>
         <ui-button href="{{ $loreportUrl }}/dashboard" target="_blank" variant="primary" icon-append="external-link" text="{{ __('Open LorePort') }}"></ui-button>
     </ui-header>
 
@@ -101,6 +102,8 @@
                             <ui-table-column class="text-right">{{ __('Opened by') }}</ui-table-column>
                             <ui-table-column class="text-right">{{ __('Clicked by') }}</ui-table-column>
                             <ui-table-column class="text-right">{{ __('Unsubscribed') }}</ui-table-column>
+                            <ui-table-column class="text-right">{{ __('Bounced') }}</ui-table-column>
+                            <ui-table-column class="text-right">{{ __('Spam') }}</ui-table-column>
                         </ui-table-columns>
                         <ui-table-rows>
                             @foreach ($data['newsletters'] as $newsletter)
@@ -119,6 +122,8 @@
                                     <ui-table-cell class="text-right tabular-nums">{{ $stats ? $pct($stats['opened_by'] ?? null) : '—' }}</ui-table-cell>
                                     <ui-table-cell class="text-right tabular-nums">{{ $stats ? $pct($stats['clicked_by'] ?? null) : '—' }}</ui-table-cell>
                                     <ui-table-cell class="text-right tabular-nums">{{ $stats ? $fmt($stats['unsubscribed'] ?? null) : '—' }}</ui-table-cell>
+                                    <ui-table-cell class="text-right tabular-nums">{{ $stats ? $fmt($stats['bounced'] ?? null) : '—' }}</ui-table-cell>
+                                    <ui-table-cell class="text-right tabular-nums {{ ($stats['complained'] ?? 0) > 0 ? 'text-red-600' : '' }}">{{ $stats ? $fmt($stats['complained'] ?? null) : '—' }}</ui-table-cell>
                                 </ui-table-row>
                             @endforeach
                         </ui-table-rows>
