@@ -4,18 +4,18 @@ namespace LorePort\Statamic\Http\Controllers\CP;
 
 use LorePort\Statamic\Client;
 use LorePort\Statamic\Settings;
-use LorePort\Statamic\Stats;
 use LorePort\Statamic\Signups\RetryQueue;
+use LorePort\Statamic\Stats;
 use Statamic\Facades\Addon;
 use Statamic\Facades\User;
 use Statamic\Http\Controllers\CP\CpController;
 
 /**
- * Control panel → LorePort: each list's subscribers, recent newsletters and
- * their results, and whether the connection works. Figures are cached for
- * five minutes so the page stays quick.
+ * LorePort → Website: whether the connection works, how to add forms and the
+ * popup, and each list's ID. Subscribers, Lists and Newsletters are LorePort's
+ * own pages (EmbedController).
  */
-class DashboardController extends CpController
+class WebsiteController extends CpController
 {
     public function index(Client $client, RetryQueue $queue)
     {
@@ -25,21 +25,18 @@ class DashboardController extends CpController
         if (request()->boolean('refresh')) {
             $stats->forget();
         }
-
-        $data = $stats->overview();
-
         $addon = Addon::get(Settings::PACKAGE);
 
-        return view('loreport::cp.index', [
-            'title' => 'LorePort',
+        return view('loreport::cp.website', [
+            'title' => __('LorePort on your website'),
             'configured' => $client->configured(),
-            'data' => $data,
+            'data' => $stats->overview(),
             'waiting' => $queue->count(),
             'settingsUrl' => $addon?->settingsUrl(),
             'canEditSettings' => $addon && User::current()?->can('edit '.Settings::PACKAGE.' settings'),
             'loreportUrl' => $client->baseUrl(),
+            'siteUrl' => url('/'),
             'defaultList' => Settings::defaultList(),
-            'formCount' => count(Settings::forms()),
         ]);
     }
 }

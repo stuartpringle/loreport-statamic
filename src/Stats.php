@@ -5,7 +5,7 @@ namespace LorePort\Statamic;
 use Illuminate\Support\Facades\Cache;
 
 /**
- * Figures from LorePort for the control panel page and the dashboard widget,
+ * Figures from LorePort for the Website page and the dashboard widget,
  * cached for five minutes so neither waits on LorePort every time.
  */
 class Stats
@@ -55,7 +55,7 @@ class Stats
             }
             $names = array_column($this->client->lists(), 'name', 'id');
 
-            return array_map(fn (array $s) => Subscribers::summary($s, $names), (array) ($response['body']['data'] ?? []));
+            return array_map(fn (array $s) => self::summary($s, $names), (array) ($response['body']['data'] ?? []));
         });
     }
 
@@ -78,37 +78,44 @@ class Stats
             ];
         }
 
-        $names = array_column($lists, 'name', 'id');
-        $newsletters = null;
-        $response = $client->request('GET', 'newsletters?per_page=5');
-        if ($response['status'] === 200) {
-            $newsletters = [];
-            foreach (array_slice((array) ($response['body']['data'] ?? []), 0, 5) as $newsletter) {
-                $stats = null;
-                if (($newsletter['status'] ?? '') === 'sent') {
-                    $one = $client->request('GET', 'newsletters/'.rawurlencode((string) $newsletter['id']));
-                    $stats = $one['status'] === 200 ? (array) ($one['body']['data']['stats'] ?? []) : null;
-                }
-                $newsletters[] = [
-                    'subject' => (string) ($newsletter['subject'] ?? ''),
-                    'status' => (string) ($newsletter['status'] ?? ''),
-                    'list' => $names[$newsletter['list_id'] ?? ''] ?? null,
-                    'date' => $newsletter['finished_at'] ?? $newsletter['scheduled_at'] ?? $newsletter['created_at'] ?? null,
-                    'stats' => $stats,
-                ];
-            }
-        }
-
-        $usage = $client->request('GET', 'usage');
-
         return [
             'error' => null,
             'account' => (string) ($me['body']['data']['account']['name'] ?? ''),
             'abilities' => array_values(array_filter((array) ($me['body']['data']['key']['abilities'] ?? []), 'is_string')),
             'lists' => $lists,
-            'newsletters' => $newsletters,
-            'usage' => $usage['status'] === 200 ? (array) ($usage['body']['data'] ?? []) : null,
             'checked_at' => now()->toIso8601String(),
+        ];
+    }
+
+    /**
+     * A subscriber as one row: their overall status and their lists by name.
+     *
+     * @param  array<string, string>  $listNames  list ID => name
+     */
+    public static function summary(array $subscriber, array $listNames = []): array
+    {
+        $lists = [];
+        $statuses = [];
+        foreach ((array) ($subscriber['lists'] ?? []) as $membership) {
+            $status = (string) ($membership['status'] ?? '');
+            $statuses[] = $status;
+            $lists[] = [
+                'id' => (string) ($membership['list_id'] ?? ''),
+                'name' => $listNames[$membership['list_id'] ?? ''] ?? (string) ($membership['list_id'] ?? ''),
+                'status' => $status,
+            ];
+        }
+
+        return [
+            'id' => (string) ($subscriber['id'] ?? ''),
+            'email' => (string) ($subscriber['email'] ?? ''),
+            'name' => isset($subscriber['name']) && $subscriber['name'] !== '' ? (string) $subscriber['name'] : null,
+            'status' => in_array('subscribed', $statuses, true) ? 'subscribed' : (in_array('pending', $statuses, true) ? 'pending' : 'unsubscribed'),
+            'lists' => $lists,
+            'tags' => array_values(array_filter((array) ($subscriber['tags'] ?? []), 'is_string')),
+            'opens' => $subscriber['newsletters_opened'] ?? null,
+            'clicks' => $subscriber['link_clicks'] ?? null,
+            'joined' => $subscriber['created_at'] ?? null,
         ];
     }
 }

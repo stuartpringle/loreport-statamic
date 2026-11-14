@@ -1,0 +1,82 @@
+@extends('statamic::layout')
+@section('title', $title)
+
+@section('content')
+    @if (! $configured)
+        <ui-header title="{{ $title }}" icon="mail"></ui-header>
+        <ui-alert variant="warning" heading="{{ __('Connect LorePort first') }}">
+            <p class="mt-1">{{ __('Add LOREPORT_API_KEY to this site\'s .env file.') }} <a href="{{ $websiteUrl }}" class="underline">{{ __('How to set it up') }}</a></p>
+        </ui-alert>
+    @else
+        <div class="loreport-frame py-4" id="loreport-frame"
+             data-link="{{ $linkUrl }}" data-token="{{ csrf_token() }}"
+             data-path="{{ $path }}" data-origin="{{ $origin }}">
+            <p class="loreport-frame__loading text-sm text-gray-600 dark:text-gray-400">{{ __('Opening LorePort…') }}</p>
+            <div class="loreport-frame__error hidden rounded-lg border border-red-300 bg-red-50 p-4 text-sm text-red-800 dark:border-red-800 dark:bg-red-950 dark:text-red-200"></div>
+            <iframe title="LorePort" class="hidden w-full rounded-xl border border-gray-200 bg-white dark:border-gray-700" style="min-height: 480px" allow="clipboard-write"></iframe>
+        </div>
+    @endif
+@endsection
+
+{{-- Scripts go outside the page body: Statamic compiles the body as a Vue template, which drops <script>. --}}
+@section('scripts')
+<script>
+(function () {
+    var box = document.getElementById('loreport-frame');
+    if (! box) { return; }
+    var frame = box.querySelector('iframe');
+    var loading = box.querySelector('.loreport-frame__loading');
+    var error = box.querySelector('.loreport-frame__error');
+    var origin = box.dataset.origin;
+
+    function fit() {
+        var top = frame.getBoundingClientRect().top;
+        frame.style.height = Math.max(480, window.innerHeight - top - 24) + 'px';
+    }
+
+    function fail(message, openUrl) {
+        loading.classList.add('hidden');
+        error.classList.remove('hidden');
+        error.textContent = message;
+        if (openUrl) {
+            var link = document.createElement('a');
+            link.href = openUrl; link.target = '_blank'; link.rel = 'noopener';
+            link.className = 'ml-2 underline font-medium';
+            link.textContent = 'Open in LorePort ↗';
+            error.appendChild(link);
+        }
+    }
+
+    fetch(box.dataset.link, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': box.dataset.token },
+        body: JSON.stringify({ path: box.dataset.path })
+    })
+        .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, data: j }; }); })
+        .then(function (result) {
+            if (! result.ok || ! result.data.url) {
+                fail(result.data.message || 'LorePort couldn\'t be opened.', result.data.open);
+                return;
+            }
+            frame.addEventListener('load', function () { loading.classList.add('hidden'); });
+            frame.classList.remove('hidden');
+            fit();
+            frame.src = result.data.url;
+        })
+        .catch(function () { fail('LorePort couldn\'t be reached. Please try again in a moment.'); });
+
+    window.addEventListener('resize', fit);
+
+    // The frame says which LorePort page it's on: keep this page's address in step.
+    window.addEventListener('message', function (event) {
+        var data = event.data;
+        if (event.origin !== origin || event.source !== frame.contentWindow || ! data || data.source !== 'loreport' || data.type !== 'navigate') { return; }
+        if (typeof data.path !== 'string' || ! /^\/(subscribers|lists|newsletters)(\/|$|\?)/.test(data.path)) { return; }
+        var url = new URL(window.location.href);
+        url.searchParams.set('path', data.path);
+        window.history.replaceState(window.history.state, '', url.toString());
+    });
+})();
+</script>
+@endsection

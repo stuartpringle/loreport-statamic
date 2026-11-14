@@ -1,0 +1,105 @@
+@extends('statamic::layout')
+@section('title', __('LorePort on your website'))
+
+{{--
+    Statamic compiles this page's HTML as a Vue template, so anything from
+    LorePort (list names) and every Antlers example is in v-pre.
+--}}
+@php
+    $abilities = $data['abilities'] ?? [];
+    $needs = array_values(array_diff(['lists:read', 'signups:write', 'dashboard:embed'], $abilities));
+@endphp
+
+@section('content')
+    <ui-header title="{{ __('LorePort on your website') }}" icon="mail">
+        @if ($configured)
+            <ui-button href="{{ cp_route('loreport.index') }}?refresh=1" icon="sync" text="{{ __('Refresh') }}"></ui-button>
+        @endif
+        @if ($canEditSettings && $settingsUrl)
+            <ui-button href="{{ $settingsUrl }}" icon="cog" text="{{ __('Settings') }}"></ui-button>
+        @endif
+        <ui-button href="{{ $loreportUrl }}/dashboard" target="_blank" variant="primary" icon-append="external-link" text="{{ __('Open LorePort') }}"></ui-button>
+    </ui-header>
+
+    <div class="space-y-6">
+        @if (! $configured)
+            <ui-alert variant="warning" heading="{{ __('Connect LorePort') }}">
+                <p class="mt-1">{{ __('In LorePort, go to Settings → API and webhooks and create a key. Give it "Read pen names, lists and tags" and "Send signups", plus "Show Subscribers, Lists and Newsletters inside your website" with this site\'s address, to manage everything from here. Then add it to this site\'s .env file:') }}</p>
+                <pre class="mt-2 rounded bg-gray-100 px-3 py-2 font-mono text-sm dark:bg-gray-900" v-pre>LOREPORT_API_KEY=lp_...</pre>
+            </ui-alert>
+        @elseif ($data['error'] ?? null)
+            <ui-alert variant="error" heading="{{ __('LorePort didn\'t answer') }}">
+                <p class="mt-1" v-pre>{{ $data['error'] }}</p>
+                <p class="mt-1">{{ ($data['status'] ?? 0) === 401 ? __('Check LOREPORT_API_KEY in .env: the key may have been revoked.') : __('Signups are kept and sent once LorePort is back.') }}</p>
+            </ui-alert>
+        @else
+            <ui-card-panel heading="{{ __('Connection') }}">
+                <div class="space-y-2 p-2 text-sm">
+                    <p>{{ __('Connected to LorePort account') }} <strong v-pre>{{ $data['account'] ?? '' }}</strong>.</p>
+                    @if ($needs)
+                        <p class="text-amber-700 dark:text-amber-400" v-pre>{{ __('This key is missing: :list. Add them to the key in LorePort (Settings → API and webhooks).', ['list' => implode(', ', $needs)]) }}</p>
+                    @endif
+                    @if (in_array('dashboard:embed', $abilities, true))
+                        <p class="text-gray-600 dark:text-gray-400" v-pre>{{ __('Subscribers, Lists and Newsletters (in the LorePort menu) are LorePort\'s own pages. The key\'s website in LorePort must be :url.', ['url' => $siteUrl]) }}</p>
+                    @endif
+                </div>
+            </ui-card-panel>
+        @endif
+
+        @if ($waiting > 0)
+            <ui-alert variant="warning" heading="{{ trans_choice(':count signup is waiting to be sent|:count signups are waiting to be sent', $waiting, ['count' => $waiting]) }}">
+                <p class="mt-1">{{ __('LorePort couldn\'t be reached when they came in. They\'re retried automatically for up to a week (run the scheduler, or they go out with the next signup).') }}</p>
+            </ui-alert>
+        @endif
+
+        <ui-card-panel heading="{{ __('Signup forms') }}">
+            <div class="space-y-3 p-2 text-sm">
+                <p>{{ __('A form with the default list (chosen in Settings):') }} <code v-pre>@{{ loreport:form }}</code></p>
+                <p>{{ __('A particular list, on one line, with a heading:') }} <code v-pre>@{{ loreport:form list="LIST_ID" layout="inline" title="Get the next chapter first" }}</code></p>
+                <p>{{ __('A list chosen on each entry: add a "LorePort list" field to the blueprint (say, newsletter_list), then:') }} <code v-pre>@{{ loreport:form :list="newsletter_list" }}</code></p>
+                <p class="text-gray-600 dark:text-gray-400">{{ __('Other options: description, button, name="false", style="plain", class. Readers tick a consent box with the list\'s wording; the form works without JavaScript and on cached pages.') }}</p>
+            </div>
+        </ui-card-panel>
+
+        <ui-card-panel heading="{{ __('Popup') }}">
+            <div class="space-y-3 p-2 text-sm">
+                <p>{{ __('Put the popup in your layout once:') }} <code v-pre>@{{ loreport:popup }}</code></p>
+                <p>{{ __('Open it from any button or link:') }} <code v-pre>@{{ loreport:popup_button text="Get the newsletter" }}</code> <code v-pre>&lt;button data-loreport-open&gt;</code> <code v-pre>&lt;a href="#loreport-popup"&gt;</code></p>
+                <p>{{ __('Its heading, description and delay come from Settings (Popup), or from the tag:') }} <code v-pre>@{{ loreport:popup title="Join the newsletter" delay="20" }}</code></p>
+                <p class="text-gray-600 dark:text-gray-400">{{ __('With a delay it opens on its own after that many seconds, at most once a month per visitor (closing it or signing up counts). It takes its background from your page; set --loreport-popup-bg to choose one.') }}</p>
+            </div>
+        </ui-card-panel>
+
+        <ui-card-panel heading="{{ __('Statamic forms') }}">
+            <div class="space-y-2 p-2 text-sm">
+                <p>{{ __('Add a checkbox or toggle (say, "subscribe") to any form, then choose the form, its list and that field in Settings. Only people who tick it are signed up.') }}</p>
+            </div>
+        </ui-card-panel>
+
+        @if (! empty($data['lists']))
+            <ui-card-panel heading="{{ __('Your lists') }}">
+                <ui-table>
+                    <ui-table-columns>
+                        <ui-table-column>{{ __('List') }}</ui-table-column>
+                        <ui-table-column class="text-right">{{ __('Subscribed') }}</ui-table-column>
+                        <ui-table-column>{{ __('List ID (for list="...")') }}</ui-table-column>
+                    </ui-table-columns>
+                    <ui-table-rows>
+                        @foreach ($data['lists'] as $list)
+                            <ui-table-row>
+                                <ui-table-cell>
+                                    <span class="font-medium" v-pre>{{ $list['name'] }}</span>
+                                    @if ($defaultList === $list['id'])
+                                        <ui-badge size="sm" color="purple" text="{{ __('Default') }}"></ui-badge>
+                                    @endif
+                                </ui-table-cell>
+                                <ui-table-cell class="text-right tabular-nums">{{ isset($list['counts']['subscribed']) ? number_format((int) $list['counts']['subscribed']) : '—' }}</ui-table-cell>
+                                <ui-table-cell><code class="text-xs" v-pre>{{ $list['id'] }}</code></ui-table-cell>
+                            </ui-table-row>
+                        @endforeach
+                    </ui-table-rows>
+                </ui-table>
+            </ui-card-panel>
+        @endif
+    </div>
+@endsection

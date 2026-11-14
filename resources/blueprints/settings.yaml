@@ -14,6 +14,32 @@ tabs:
               instructions: 'Used by {{ loreport:form }} when the tag doesn''t name a list.'
               placeholder: 'Choose a list'
       -
+        display: Popup
+        instructions: 'Used by {{ loreport:popup }} (put it once in your layout) unless the tag says otherwise. Any button or link with data-loreport-open, or a link to #loreport-popup, opens it.'
+        fields:
+          -
+            handle: popup_title
+            field:
+              type: text
+              display: Heading
+              placeholder: 'Join the newsletter'
+              width: 50
+          -
+            handle: popup_delay
+            field:
+              type: integer
+              display: 'Open on its own after (seconds)'
+              instructions: '0: only when someone clicks a button. Once someone closes it or signs up, it won''t open on its own for them for 30 days.'
+              default: 0
+              min: 0
+              width: 50
+          -
+            handle: popup_description
+            field:
+              type: text
+              display: Description
+              placeholder: 'New books first, early chapters and the occasional giveaway.'
+      -
         display: 'Statamic forms'
         instructions: 'Sign people up when they send one of this site''s forms and tick its consent checkbox. Add a checkbox or toggle field to the form first (for example "subscribe", labelled "Email me news about new books"). People who don''t tick it are never signed up.'
         fields:

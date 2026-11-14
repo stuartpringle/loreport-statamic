@@ -1,17 +1,11 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
-use LorePort\Statamic\Http\Controllers\CP\DashboardController;
-use LorePort\Statamic\Http\Controllers\CP\SubscribersController;
+use LorePort\Statamic\Http\Controllers\CP\EmbedController;
+use LorePort\Statamic\Http\Controllers\CP\WebsiteController;
 
-Route::get('loreport', [DashboardController::class, 'index'])->name('loreport.index');
-
-Route::prefix('loreport/subscribers')->name('loreport.subscribers.')->group(function () {
-    Route::get('/', [SubscribersController::class, 'index'])->name('index');
-    Route::post('/', [SubscribersController::class, 'store'])->name('store');
-    Route::get('{subscriber}', [SubscribersController::class, 'show'])->name('show');
-    Route::post('{subscriber}', [SubscribersController::class, 'update'])->name('update');
-    Route::post('{subscriber}/unsubscribe', [SubscribersController::class, 'unsubscribe'])->name('unsubscribe');
-    Route::post('{subscriber}/tags', [SubscribersController::class, 'tag'])->name('tag');
-    Route::post('{subscriber}/tags/remove', [SubscribersController::class, 'untag'])->name('untag');
-});
+// Website: connection, forms, popup and help. The rest are LorePort's own
+// pages in a frame (D-031 in LorePort's repository).
+Route::get('loreport', [WebsiteController::class, 'index'])->name('loreport.index');
+Route::post('loreport/embed-link', [EmbedController::class, 'link'])->name('loreport.embed-link');
+Route::get('loreport/{section}', [EmbedController::class, 'show'])->where('section', 'subscribers|lists|newsletters')->name('loreport.embedded');

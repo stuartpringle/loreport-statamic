@@ -46,7 +46,6 @@ class ServiceProvider extends AddonServiceProvider
         $this->app->singleton(RetryQueue::class);
         $this->app->singleton(Signups::class);
         $this->app->singleton(Stats::class);
-        $this->app->singleton(Subscribers::class);
         // One per request, so each form on a page gets its own number.
         $this->app->scoped(FormRenderer::class);
     }
@@ -54,22 +53,21 @@ class ServiceProvider extends AddonServiceProvider
     public function bootAddon(): void
     {
         Permission::extend(function () {
-            Permission::register('view loreport', function ($permission) {
-                $permission->label('View LorePort lists, newsletters and subscribers')->children([
-                    Permission::make('manage loreport subscribers')->label('Add, edit and unsubscribe subscribers'),
-                ]);
-            });
+            // The LorePort pages act in LorePort as the person who made the API key.
+            Permission::register('view loreport')->label('Use LorePort (subscribers, lists, newsletters)');
         });
 
         Nav::extend(function ($nav) {
             $nav->create('LorePort')
                 ->section('Tools')
-                ->route('loreport.index')
+                ->route('loreport.embedded', 'subscribers')
                 ->icon('mail')
                 ->can('view loreport')
                 ->children([
-                    'Overview' => cp_route('loreport.index'),
-                    'Subscribers' => cp_route('loreport.subscribers.index'),
+                    'Subscribers' => cp_route('loreport.embedded', 'subscribers'),
+                    'Lists' => cp_route('loreport.embedded', 'lists'),
+                    'Newsletters' => cp_route('loreport.embedded', 'newsletters'),
+                    'Website' => cp_route('loreport.index'),
                 ]);
         });
     }

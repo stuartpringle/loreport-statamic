@@ -100,9 +100,14 @@ class LorePort extends Tags
             return $this->setupNotice();
         }
 
-        return app(FormRenderer::class)->renderPopup($this->formOptions($listId) + [
+        // Settings → Popup gives the defaults; the tag's own parameters win.
+        $options = $this->formOptions($listId);
+        $options['title'] = $options['title'] !== '' ? $options['title'] : (string) (Settings::get('popup_title') ?: __('Join the newsletter'));
+        $options['description'] = $options['description'] !== '' ? $options['description'] : (string) Settings::get('popup_description', '');
+
+        return app(FormRenderer::class)->renderPopup($options + [
             'id' => (string) $this->params->get('id', 'loreport-popup'),
-            'delay' => $this->params->int('delay', 0),
+            'delay' => $this->params->has('delay') ? $this->params->int('delay', 0) : (int) Settings::get('popup_delay', 0),
         ]);
     }
 

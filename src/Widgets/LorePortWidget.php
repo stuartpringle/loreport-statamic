@@ -29,8 +29,8 @@ class LorePortWidget extends Widget
             'configured' => app(Client::class)->configured(),
             'overview' => $stats->overview(),
             'recent' => $stats->recentSubscribers($count),
-            'pageUrl' => cp_route('loreport.index'),
-            'subscribersUrl' => cp_route('loreport.subscribers.index'),
+            'pageUrl' => cp_route('loreport.embedded', 'subscribers'),
+            'subscribersUrl' => cp_route('loreport.embedded', 'subscribers'),
         ]);
     }
 }

@@ -2,69 +2,101 @@
 
 namespace LorePort\Statamic\Tests\Feature;
 
+use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use LorePort\Statamic\Tests\TestCase;
 use Statamic\Facades\Role;
 use Statamic\Facades\User;
 
+/** The LorePort menu: LorePort's own pages in a frame, and the Website page. */
 class ControlPanelTest extends TestCase
 {
-    private function fakeAccount(): void
+    private function author(): void
     {
-        Http::fake([
-            'loreport.test/api/v1/me' => Http::response(['data' => ['account' => ['id' => 'acc', 'name' => 'Ada Starling Books'], 'key' => ['abilities' => ['lists:read', 'signups:write', 'newsletters:read']]]]),
-            'loreport.test/api/v1/lists' => Http::response(['data' => $this->lists]),
-            'loreport.test/api/v1/lists/list_fantasy' => Http::response(['data' => ['id' => 'list_fantasy', 'counts' => ['subscribed' => 812, 'pending' => 14, 'unsubscribed' => 40]]]),
-            'loreport.test/api/v1/lists/list_arc' => Http::response(['data' => ['id' => 'list_arc', 'counts' => ['subscribed' => 25, 'pending' => 0, 'unsubscribed' => 1]]]),
-            'loreport.test/api/v1/newsletters?per_page=5' => Http::response(['data' => [
-                ['id' => 'nl1', 'subject' => 'Book 3 is out! {{ config:app.key }}', 'list_id' => 'list_fantasy', 'status' => 'sent', 'finished_at' => '2026-11-12T16:03:00Z'],
-                ['id' => 'nl2', 'subject' => 'Cover reveal', 'list_id' => 'list_arc', 'status' => 'draft', 'created_at' => '2026-11-13T10:00:00Z'],
-            ]]),
-            'loreport.test/api/v1/newsletters/nl1' => Http::response(['data' => ['stats' => ['sent' => 812, 'opened_by' => null, 'clicked_by' => 133, 'unsubscribed' => 4]]]),
-            'loreport.test/api/v1/usage' => Http::response(['error' => ['code' => 'forbidden', 'message' => 'Missing usage:read']], 403),
-        ]);
+        $this->actingAs(User::make()->email('author@example.com')->makeSuper()->save());
     }
 
-    public function test_the_page_shows_lists_and_newsletter_results(): void
+    public function test_the_embedded_pages_frame_lorePort_and_keep_their_path(): void
     {
-        $this->fakeAccount();
-        $this->settings(['default_list' => 'list_fantasy']);
-        $this->actingAs(User::make()->email('author@example.com')->makeSuper()->save());
+        $this->author();
+
+        $this->get(cp_route('loreport.embedded', 'subscribers'))
+            ->assertOk()
+            ->assertSee('id="loreport-frame"', false)
+            ->assertSee('data-path="/subscribers"', false)
+            ->assertSee('data-origin="https://loreport.test"', false);
+
+        // A path from the frame is kept on reload, but only within that section.
+        $this->get(cp_route('loreport.embedded', 'newsletters').'?path=/newsletters/abc/edit')->assertSee('data-path="/newsletters/abc/edit"', false);
+        $this->get(cp_route('loreport.embedded', 'lists').'?path=/billing')->assertSee('data-path="/lists"', false);
+        $this->get(cp_route('loreport.embedded', 'lists').'?path=//evil.example/lists')->assertSee('data-path="/lists"', false);
+    }
+
+    public function test_the_frame_gets_a_one_use_sign_in_link(): void
+    {
+        Http::fake(['loreport.test/api/v1/embed-sessions' => Http::response(['data' => ['url' => 'https://loreport.test/embed/start/abc', 'origin' => 'http://localhost']], 201)]);
+        $this->author();
+
+        $this->postJson(cp_route('loreport.embed-link'), ['path' => '/lists'])
+            ->assertOk()->assertJson(['url' => 'https://loreport.test/embed/start/abc']);
+        $this->postJson(cp_route('loreport.embed-link'), ['path' => '/billing'])->assertOk();
+
+        Http::assertSent(fn (Request $request) => $request['path'] === '/lists');
+        Http::assertSent(fn (Request $request) => $request['path'] === '/subscribers'); // /billing isn't allowed
+    }
+
+    public function test_it_explains_what_the_key_needs(): void
+    {
+        Http::fake(['loreport.test/api/v1/embed-sessions' => Http::sequence()
+            ->push(['error' => ['code' => 'forbidden', 'message' => 'Missing dashboard:embed']], 403)
+            ->push(['error' => ['code' => 'no_website', 'message' => 'No website']], 403)]);
+        $this->author();
+
+        $this->postJson(cp_route('loreport.embed-link'), [])->assertStatus(400)
+            ->assertJsonPath('message', fn ($m) => str_contains($m, '"Show Subscribers, Lists and Newsletters inside your website"'))
+            ->assertJsonPath('open', 'https://loreport.test/subscribers');
+        $this->postJson(cp_route('loreport.embed-link'), [])->assertStatus(400)
+            ->assertJsonPath('message', fn ($m) => str_contains($m, 'http://localhost'));
+    }
+
+    public function test_the_website_page_shows_the_connection_and_how_to(): void
+    {
+        Http::fake([
+            'loreport.test/api/v1/me' => Http::response(['data' => ['account' => ['name' => 'Ada Starling Books'], 'key' => ['abilities' => ['lists:read', 'signups:write']]]]),
+            'loreport.test/api/v1/lists/*' => Http::response(['data' => ['counts' => ['subscribed' => 812]]]),
+            'loreport.test/api/v1/lists' => Http::response(['data' => $this->lists]),
+        ]);
+        $this->author();
 
         $this->get(cp_route('loreport.index'))
             ->assertOk()
             ->assertSee('Ada Starling Books')
+            ->assertSee('dashboard:embed')
             ->assertSee('Fantasy readers')
             ->assertSee('812')
-            ->assertSee('133 (16%)')
-            ->assertSee('Cover reveal')
-            // Text from LorePort is never compiled as part of the page's Vue template.
-            ->assertSee('<div class="font-medium" v-pre>Book 3 is out! {{ config:app.key }}</div>', false);
+            ->assertSee('<code v-pre>{{ loreport:popup }}</code>', false);
     }
 
-    public function test_without_a_key_the_page_explains_what_to_do(): void
+    public function test_without_a_key_it_says_how_to_connect(): void
     {
         config(['loreport.api_key' => null]);
-        $this->actingAs(User::make()->email('author@example.com')->makeSuper()->save());
+        $this->author();
 
         $this->get(cp_route('loreport.index'))->assertOk()->assertSee('LOREPORT_API_KEY');
+        $this->get(cp_route('loreport.embedded', 'subscribers'))->assertOk()->assertSee('Connect LorePort first');
         Http::assertNothingSent();
     }
 
-    public function test_people_without_the_permission_cant_see_it(): void
+    public function test_people_without_the_permission_cant_use_it(): void
     {
-        // Not even into the control panel.
         $this->actingAs(User::make()->email('visitor@example.com')->save());
-        $this->get(cp_route('loreport.index'))->assertRedirect();
+        $this->get(cp_route('loreport.embedded', 'subscribers'))->assertRedirect();
 
-        // Into the control panel, but without "view loreport" (roles need Statamic Pro).
         config(['statamic.editions.pro' => true]);
         Role::make('editor')->title('Editor')->permissions(['access cp'])->save();
         $this->actingAs(User::make()->email('editor@example.com')->assignRole('editor')->save());
+        $this->get(cp_route('loreport.embedded', 'subscribers'))->assertForbidden();
+        $this->postJson(cp_route('loreport.embed-link'), [])->assertForbidden();
         $this->get(cp_route('loreport.index'))->assertForbidden();
-
-        Role::find('editor')->addPermission('view loreport')->save();
-        $this->fakeAccount();
-        $this->get(cp_route('loreport.index'))->assertOk();
     }
 }
