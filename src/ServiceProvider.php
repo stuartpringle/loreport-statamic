@@ -55,6 +55,10 @@ class ServiceProvider extends AddonServiceProvider
 
     public function bootAddon(): void
     {
+        // Readers' text in other languages (lang/fr.json). A site's own
+        // lang/{locale}.json loads after these, so it can change any of them.
+        $this->loadJsonTranslationsFrom(__DIR__.'/../lang');
+
         Permission::extend(function () {
             // The LorePort pages act in LorePort as the person who made the API key.
             Permission::register('view loreport')->label('Use LorePort (subscribers, lists, newsletters)');

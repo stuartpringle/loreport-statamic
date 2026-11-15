@@ -14,6 +14,27 @@ tabs:
               instructions: 'Used by {{ loreport:form }} when the tag doesn''t name a list.'
               placeholder: 'Choose a list'
           -
+            handle: site_lists
+            field:
+              type: grid
+              display: 'A default list per site'
+              instructions: 'For multi-site setups: forms on these sites use their own list instead of the default list (a French site, say).'
+              mode: table
+              add_row: 'Add a site'
+              fields:
+                -
+                  handle: site
+                  field:
+                    type: sites
+                    display: Site
+                    max_items: 1
+                    mode: select
+                -
+                  handle: list
+                  field:
+                    type: loreport_list
+                    display: List
+          -
             handle: signup_tags
             field:
               type: taggable

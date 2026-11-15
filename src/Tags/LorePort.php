@@ -64,6 +64,7 @@ class LorePort extends Tags
                 'message' => request()->query('loreport_status') ? \LorePort\Statamic\Signups\Signups::message((string) request()->query('loreport_status')) : '',
                 'fields' => '<input type="hidden" name="loreport_token" value="'.e($token).'">'
                     .'<input type="hidden" name="loreport_source" value="'.e($this->source()).'">'
+                    .'<input type="hidden" name="loreport_site" value="'.e(self::site()).'">'
                     .'<div style="position:absolute;left:-9999px" aria-hidden="true"><input type="text" name="loreport_website" tabindex="-1" autocomplete="off"></div>',
             ]);
         }
@@ -85,7 +86,14 @@ class LorePort extends Tags
             'assets' => $this->params->bool('assets', true),
             'source' => $this->source(),
             'tags' => $this->tags(),
+            'site' => self::site(),
         ];
+    }
+
+    /** The site the page belongs to, so the answer comes back in its language. */
+    private static function site(): string
+    {
+        return \Statamic\Facades\Site::current()?->handle() ?? '';
     }
 
     /** @return list<string> */

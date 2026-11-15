@@ -17,7 +17,7 @@ class FormRenderer
     }
 
     /**
-     * @param  array{list: string, title?: string, description?: string, button?: string, name?: bool, layout?: string, style?: string, class?: string, source?: string, tags?: list<string>}  $options
+     * @param  array{list: string, title?: string, description?: string, button?: string, name?: bool, layout?: string, style?: string, class?: string, source?: string, tags?: list<string>, site?: string}  $options
      */
     public function render(array $options): string
     {
@@ -34,6 +34,7 @@ class FormRenderer
             'action' => self::actionUrl('signup'),
             'token' => FormToken::make($listId, null, Tags::clean($options['tags'] ?? [])),
             'source' => mb_substr((string) ($options['source'] ?? ''), 0, 80),
+            'site' => preg_replace('/[^A-Za-z0-9_-]/', '', (string) ($options['site'] ?? '')),
             'title' => trim((string) ($options['title'] ?? '')),
             'description' => trim((string) ($options['description'] ?? '')),
             'button' => trim((string) ($options['button'] ?? '')) ?: __('Subscribe'),

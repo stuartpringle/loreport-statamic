@@ -22,6 +22,14 @@ class SignupController extends Controller
 {
     public function store(Request $request, Signups $signups, Client $client): JsonResponse|RedirectResponse
     {
+        // Answer in the language of the site the form was on: this address
+        // isn't under any site's URL, so Statamic would use the default one.
+        $site = \Statamic\Facades\Site::get(preg_replace('/[^A-Za-z0-9_-]/', '', (string) $request->input('loreport_site', '')))
+            ?? \Statamic\Facades\Site::current();
+        if ($site) {
+            app()->setLocale($site->lang());
+        }
+
         $token = FormToken::read((string) $request->input('loreport_token', ''));
         $email = trim((string) $request->input('loreport_email', ''));
         $name = trim((string) $request->input('loreport_name', ''));

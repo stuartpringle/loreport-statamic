@@ -3,6 +3,7 @@
 namespace LorePort\Statamic;
 
 use Statamic\Facades\Addon;
+use Statamic\Facades\Site;
 
 /**
  * The addon's settings (control panel → Addons → LorePort → Settings).
@@ -19,8 +20,18 @@ class Settings
         return $addon ? $addon->setting($key, $default) : $default;
     }
 
-    public static function defaultList(): string
+    /** The current site's own default list (multi-site), or the default list. */
+    public static function defaultList(?string $site = null): string
     {
+        $site ??= Site::current()?->handle();
+        foreach ((array) self::get('site_lists', []) as $row) {
+            $handle = is_array($row) ? ($row['site'] ?? null) : null;
+            $handle = is_array($handle) ? ($handle[0] ?? null) : $handle;
+            if ($site !== null && $handle === $site && ($list = self::listId($row['list'] ?? null)) !== '') {
+                return $list;
+            }
+        }
+
         return self::listId(self::get('default_list'));
     }
 

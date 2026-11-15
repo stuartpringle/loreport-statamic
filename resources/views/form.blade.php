@@ -1,7 +1,7 @@
 {{--
     LorePort signup form. Variables: $id, $action, $token, $source, $title,
     $description, $button, $showName, $layout (stacked|inline), $style
-    (card|plain), $consent, $status, $class, $assets (bool), $cssUrl, $jsUrl.
+    (card|plain), $consent, $status, $class, $site, $assets (bool), $cssUrl, $jsUrl.
 --}}
 @if ($assets)
 <link rel="stylesheet" href="{{ $cssUrl }}">
@@ -21,6 +21,7 @@
         <input type="hidden" name="loreport_form" value="{{ $id }}">
         <input type="hidden" name="loreport_token" value="{{ $token }}">
         <input type="hidden" name="loreport_source" value="{{ $source }}">
+        @if ($site !== '')<input type="hidden" name="loreport_site" value="{{ $site }}">@endif
         <div class="loreport-signup__fields">
             @if ($showName)
                 <p class="loreport-signup__field loreport-signup__field--name">
