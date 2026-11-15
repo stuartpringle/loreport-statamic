@@ -8,12 +8,13 @@
             <p class="mt-1">{{ __('Add LOREPORT_API_KEY to this site\'s .env file.') }} <a href="{{ $websiteUrl }}" class="underline">{{ __('How to set it up') }}</a></p>
         </ui-alert>
     @else
-        <div class="loreport-frame py-4" id="loreport-frame"
+        <div class="loreport-frame py-4" id="loreport-frame" v-pre
              data-link="{{ $linkUrl }}" data-token="{{ csrf_token() }}"
              data-path="{{ $path }}" data-origin="{{ $origin }}">
             <p class="loreport-frame__loading text-sm text-gray-600 dark:text-gray-400">{{ __('Opening LorePort…') }}</p>
             <div class="loreport-frame__error hidden rounded-lg border border-red-300 bg-red-50 p-4 text-sm text-red-800 dark:border-red-800 dark:bg-red-950 dark:text-red-200"></div>
-            <iframe title="LorePort" class="hidden w-full rounded-xl border border-gray-200 bg-white dark:border-gray-700" style="min-height: 480px" allow="clipboard-write"></iframe>
+            {{-- The frame is created by the script below, once Statamic's Vue app has mounted: a frame in this
+                 markup would be rebuilt by Vue and load the one-use sign-in link twice ("link has expired"). --}}
         </div>
     @endif
 @endsection
@@ -21,10 +22,16 @@
 {{-- Scripts go outside the page body: Statamic compiles the body as a Vue template, which drops <script>. --}}
 @section('scripts')
 <script>
-(function () {
+function loreportEmbed() {
     var box = document.getElementById('loreport-frame');
-    if (! box) { return; }
-    var frame = box.querySelector('iframe');
+    if (! box || box.dataset.started) { return; }
+    box.dataset.started = '1';
+    var frame = document.createElement('iframe');
+    frame.title = 'LorePort';
+    frame.className = 'hidden w-full rounded-xl border border-gray-200 bg-white dark:border-gray-700';
+    frame.style.minHeight = '480px';
+    frame.setAttribute('allow', 'clipboard-write');
+    box.appendChild(frame);
     var loading = box.querySelector('.loreport-frame__loading');
     var error = box.querySelector('.loreport-frame__error');
     var origin = box.dataset.origin;
@@ -98,6 +105,12 @@
         url.searchParams.set('path', data.path);
         window.history.replaceState(window.history.state, '', url.toString());
     });
-})();
+}
+
+// After Statamic's control panel has mounted (it re-renders the page body).
+if (window.Statamic && typeof window.Statamic.booted === 'function') {
+    window.Statamic.booted(function () { setTimeout(loreportEmbed, 0); });
+}
+window.addEventListener('load', function () { setTimeout(loreportEmbed, 300); });
 </script>
 @endsection
