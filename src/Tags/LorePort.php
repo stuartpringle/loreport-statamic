@@ -95,6 +95,35 @@ class LorePort extends Tags
     }
 
     /**
+     * {{ loreport:set }}: the form from a Bard or Replicator set that imports
+     * the "LorePort signup form" fieldset (loreport::signup_form), so editors
+     * can place forms in content. Use it inside the field's loop, for example
+     * {{ content }}{{ if type == "signup" }}{{ loreport:set }}{{ /if }}{{ /content }}.
+     * Tag parameters, if given, win over the set's fields.
+     */
+    public function set()
+    {
+        $value = function (string $field) {
+            $value = $this->context->get('signup_'.$field);
+            // A field never filled in (raw null) keeps the default: a toggle would say false.
+            if (is_object($value) && method_exists($value, 'raw') && $value->raw() === null) {
+                return null;
+            }
+            $value = is_object($value) && method_exists($value, 'value') ? $value->value() : $value;
+
+            return $value === '' ? null : $value;
+        };
+
+        foreach (['list', 'tags', 'title', 'description', 'button', 'layout', 'style', 'name'] as $field) {
+            if (! $this->params->has($field) && ($fromSet = $value($field)) !== null) {
+                $this->params->put($field, $field === 'name' ? (bool) $fromSet : $fromSet);
+            }
+        }
+
+        return $this->form();
+    }
+
+    /**
      * {{ loreport:popup }}: the form in a popup. Put it once in the layout;
      * buttons and links open it with data-loreport-open (or href="#loreport-popup").
      * Takes the form's parameters, plus:

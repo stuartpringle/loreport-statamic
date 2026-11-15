@@ -1,0 +1,63 @@
+title: 'LorePort signup form'
+fields:
+  -
+    handle: signup_list
+    field:
+      type: loreport_list
+      display: List
+      instructions: 'Leave empty for the default list in Settings.'
+      width: 50
+  -
+    handle: signup_tags
+    field:
+      type: taggable
+      display: Tags
+      instructions: 'LorePort tags for readers who sign up here (for example the book''s name).'
+      width: 50
+  -
+    handle: signup_title
+    field:
+      type: text
+      display: Heading
+      placeholder: 'Get the next chapter first'
+      width: 50
+  -
+    handle: signup_button
+    field:
+      type: text
+      display: 'Button text'
+      placeholder: Subscribe
+      width: 50
+  -
+    handle: signup_description
+    field:
+      type: text
+      display: Description
+      placeholder: 'New books, early chapters and the occasional giveaway.'
+  -
+    handle: signup_style
+    field:
+      type: button_group
+      display: Look
+      options:
+        card: Card
+        plain: Plain
+      default: card
+      width: 33
+  -
+    handle: signup_layout
+    field:
+      type: button_group
+      display: Layout
+      options:
+        stacked: Stacked
+        inline: 'One line'
+      default: stacked
+      width: 33
+  -
+    handle: signup_name
+    field:
+      type: toggle
+      display: 'Ask for a name'
+      default: true
+      width: 33

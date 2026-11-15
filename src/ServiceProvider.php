@@ -21,6 +21,9 @@ class ServiceProvider extends AddonServiceProvider
     // The package is "loreport/statamic"; without this, views would be "statamic::...".
     protected $viewNamespace = 'loreport';
 
+    // The same for fieldsets: "loreport::signup_form" for Bard and Replicator sets.
+    protected $fieldsetNamespace = 'loreport';
+
     protected $tags = [LorePort::class];
 
     protected $fieldtypes = [LorePortList::class];
