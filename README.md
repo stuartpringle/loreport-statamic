@@ -1,16 +1,24 @@
 # LorePort for Statamic
 
+[![Tests](https://github.com/stuartpringle/loreport-statamic/actions/workflows/tests.yml/badge.svg)](https://github.com/stuartpringle/loreport-statamic/actions/workflows/tests.yml)
+
 Newsletter signup forms for authors, connected to [LorePort](https://loreport.ca).
 
+![A signup form placed in a book page's content](docs/screenshots/signup-form-in-content.png)
+
 - **A signup form tag:** `{{ loreport:form }}`, in a card or plain look, stacked or on one line, matching your site's fonts and colours.
+- **Forms in your content:** a "LorePort signup form" set for Bard and Replicator fields, so editors can place a form in a page without touching templates.
 - **A "LorePort list" field** for blueprints, so each book or series page can sign readers up to its own list.
+- **Tags:** tag readers by where they signed up (a book page, the footer, the contact form), for segments in LorePort.
 - **Statamic forms:** add a "subscribe" checkbox to any form (a contact form, say). People who tick it are signed up; people who don't, never are.
 - **A popup:** `{{ loreport:popup }}` once in your layout, opened by any button (`{{ loreport:popup_button }}`, or your own with `data-loreport-open`), and optionally on its own after a delay.
 - **LorePort in the control panel:** your **Subscribers**, **Lists** and **Newsletters** (writing, sections, layouts, scheduling and results) are LorePort's own pages, shown in Statamic's control panel, so they're always the same as in LorePort. Plus a **Settings** page explaining forms and the popup, and a **dashboard widget** with the newest subscribers.
 
+- **Multi-site and languages:** a default list per site, and readers' text in their site's language (French included).
+
 Signups go to LorePort the same way its own forms do: double opt-in where the list uses it, and a consent record with the reader's IP address, browser and the wording they agreed to. If LorePort can't be reached, signups wait on your site and are retried for up to a week.
 
-Requires Statamic 6 (Laravel 12 or 13) and PHP 8.2 or newer. Free; MIT licence.
+Requires Statamic 6 (Laravel 12 or 13) and PHP 8.2 or newer (8.3 with Laravel 13). Works in Antlers and Blade templates. Free; MIT licence.
 
 ## Install
 
@@ -45,6 +53,7 @@ Then, in the control panel, open **Addons → LorePort → Settings** and choose
 | `name` | `false` to ask for the email address only. |
 | `layout` | `stacked` (default) or `inline`: email and button on one line, stacking on phones. |
 | `style` | `card` (default, a soft panel) or `plain` (just the fields, for footers and sidebars). |
+| `tags` | LorePort tags for readers who sign up here: `tags="Starling Gambit page, Website"`, or a Taggable field: `:tags="newsletter_tags"`. See [Tags](#tags). |
 | `class` | Extra CSS classes. |
 | `assets` | `false` to leave out the addon's stylesheet and script, if you style the form yourself. |
 
@@ -91,6 +100,28 @@ As a tag pair, `loreport:form` gives your markup what it needs:
 
 `{{ fields }}` holds the hidden fields (the signed token and the spam trap): keep it inside the form. The consent checkbox is required: signups without it ticked are refused.
 
+## Forms in your content (Bard and Replicator)
+
+Editors can place a signup form anywhere in a page's content:
+
+1. In the blueprint, edit your Bard or Replicator field and add a set (say, handle `signup`, "LorePort signup").
+2. In the set's fields, **import** the fieldset **LorePort signup form** (`loreport::signup_form`). It gives the set a list, tags, heading, description, button text, look, layout and "Ask for a name".
+3. In your template, show the set with `{{ loreport:set }}` inside the field's loop:
+
+```antlers
+{{ content }}
+    {{ if type == "text" }}
+        {{ text }}
+    {{ elseif type == "signup" }}
+        {{ loreport:set }}
+    {{ /if }}
+{{ /content }}
+```
+
+If your sets each have a partial (`{{ partial :src="'sets/'.type" }}`), put `{{ loreport:set }}` in `resources/views/sets/signup.antlers.html`. Fields left empty use the defaults (the default list from Settings, a stacked card asking for a name). Parameters given to `{{ loreport:set }}` win over the set's fields.
+
+![The LorePort signup set in a Bard field](docs/screenshots/cp-bard-set.png)
+
 ## A popup
 
 Put the popup in your layout once (it takes the same parameters as `loreport:form`):
@@ -114,6 +145,8 @@ Then open it from anywhere:
 | `delay` | Seconds before it opens on its own (default from Settings → Popup, else `0`: only from a button). Once someone closes it or signs up, it won't open on its own again for 30 days. |
 | `id` | For more than one popup: `id="books"`, opened with `data-loreport-open="books"`. |
 
+![The popup, taking its colours from the page](docs/screenshots/popup.png)
+
 The popup closes with Escape, the close button or a click outside, keeps keyboard focus inside while open, and takes its background from your page (so it suits dark sites). To choose the background yourself: `dialog.loreport-popup { --loreport-popup-bg: #111827; }`.
 
 `loreport:popup_button` takes `text`, `class` (your own classes replace the built-in look) and `popup` (which popup). As a pair, its content becomes the button's.
@@ -128,12 +161,52 @@ Add a **LorePort list** field to a blueprint (for example `newsletter_list` on y
 
 Entries without a list chosen use the default list.
 
+## Tags
+
+Tags in LorePort say where a reader came from, so you can send to "everyone who signed up on the *Starling Gambit* page". New tags are created in LorePort the first time they're used.
+
+- **On a form or popup:** `{{ loreport:form tags="Starling Gambit page" }}`, or from a Taggable field on the entry: `{{ loreport:form :tags="newsletter_tags" }}`.
+- **In a Bard or Replicator set:** the set's **Tags** field.
+- **On a Statamic form:** the **Tags** column in **Addons → LorePort → Settings → Statamic forms**.
+- **On every signup from the site:** **Tags for every signup** in Settings (for example "Website"), added on top of the form's own.
+
+Up to 10 per signup, 64 characters each. They travel inside the form's signed token, so readers can't change or add to them. Tags are added even when the reader is already subscribed, so someone who signs up on two book pages gets both.
+
 ## Statamic forms
 
 1. Add a **Checkboxes** or **Toggle** field to the form, for example handle `subscribe` with the option "Email me news about new books".
-2. In **Addons → LorePort → Settings → Statamic forms**, add the form, choose its list, and enter the consent field's handle. If your fields aren't called `email` and `name`, enter their handles too (`first_name, last_name` works for the name).
+2. In **Addons → LorePort → Settings → Statamic forms**, add the form, choose its list, and enter the consent field's handle. If your fields aren't called `email` and `name`, enter their handles too (`first_name, last_name` works for the name). Add **Tags** to tag the people it signs up.
 
 Only submissions with the box ticked are signed up, after Statamic's own validation and honeypot.
+
+## Blade
+
+The tags work in Blade templates with Statamic's `<s:...>` syntax. Parameters starting with `:` take PHP values:
+
+```blade
+<s:loreport:form title="Get the next chapter first" layout="inline" :tags="['Starling Gambit page']" />
+<s:loreport:form :list="$newsletter_list" :name="false" />
+
+{{-- In the layout, once: --}}
+<s:loreport:popup title="Join the newsletter" />
+<s:loreport:popup_button text="Get the newsletter" />
+```
+
+The tag pair works too: `<s:loreport:form list="LIST_ID"> ... </s:loreport:form>`, with the variables listed under [Your own markup](#your-own-markup).
+
+## Multi-site and languages
+
+- **A list per site:** in **Addons → LorePort → Settings → A default list per site**, choose a list for any site (a French site, say). Forms on that site use it unless the tag names a list.
+- **Readers' language:** the form, the popup and the answers readers see follow the site's language (`lang` in `config/statamic/sites.php`). The addon includes French. For other languages, or to change any wording, add the English text as keys to your site's `lang/{language}.json`, which wins over the addon's own:
+
+```json
+{
+    "Subscribe": "Abonneren",
+    "You're subscribed. Thank you!": "Je bent aangemeld. Bedankt!"
+}
+```
+
+The consent statement comes from the list in LorePort, so give each language's site its own list with its own wording. Headings and button text you set on a tag, a set or in Settings are used as written, so give each site's templates their own.
 
 ## Spam and limits
 
@@ -177,6 +250,8 @@ php artisan vendor:publish --tag=loreport-config
 - **Subscribers, Lists, Newsletters:** LorePort's own pages, shown in a frame. Everything you do in LorePort's back end works here, except pen names, plan, billing and sending setup (those open LorePort in a new tab). For these, the API key needs the **"Show Subscribers, Lists and Newsletters inside your website"** permission, and in LorePort (Settings → API and webhooks) the key's **website** must be this site's address: only that site can show the pages. Each time a page opens, the addon asks LorePort for a one-use sign-in link; in the frame you act as the person who created the key. If the frame's session ends (after a long idle spell), it signs in again by itself and reopens the same page.
 - **Settings:** whether the connection works, how to add forms and the popup, and your list IDs.
 
+![LorePort's Subscribers page inside the control panel](docs/screenshots/cp-subscribers.png)
+
 For the **dashboard widget**, add it in `config/statamic/cp.php`:
 
 ```php
@@ -195,3 +270,5 @@ Super users see everything. For other roles, **Use LorePort** shows the LorePort
 composer install
 vendor/bin/phpunit
 ```
+
+GitHub Actions runs the tests on PHP 8.2 to 8.5 with Laravel 12 and 13 on every push, and weekly to catch new Statamic and Laravel releases.

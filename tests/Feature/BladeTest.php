@@ -35,6 +35,12 @@ class BladeTest extends TestCase
         $this->assertSame('list_arc', FormToken::read(html_entity_decode($m[1]))['list_id']);
         $this->assertStringNotContainsString('loreport_name', $list);
 
+        // As the README shows them: an array literal, and an entry field as a variable.
+        $readme = $this->bladeView('<s:loreport:form :tags="[\'Starling Gambit page\']" /><s:loreport:form :list="$newsletter_list" :name="false" />', ['newsletter_list' => 'list_arc']);
+        preg_match_all('/name="loreport_token" value="([^"]+)"/', $readme, $m);
+        $this->assertSame(['Starling Gambit page'], FormToken::read(html_entity_decode($m[1][0]))['tags']);
+        $this->assertSame('list_arc', FormToken::read(html_entity_decode($m[1][1]))['list_id']);
+
         $popup = $this->bladeView('<s:loreport:popup title="Join the newsletter" /><s:loreport:popup_button text="Get the newsletter" />');
         $this->assertStringContainsString('<dialog', $popup);
         $this->assertStringContainsString('data-loreport-open', $popup);

@@ -92,6 +92,8 @@
                 <p>{{ __('A form with the default list (chosen in Settings):') }} <code v-pre>@{{ loreport:form }}</code></p>
                 <p>{{ __('A particular list, on one line, with a heading:') }} <code v-pre>@{{ loreport:form list="LIST_ID" layout="inline" title="Get the next chapter first" }}</code></p>
                 <p>{{ __('A list chosen on each entry: add a "LorePort list" field to the blueprint (say, newsletter_list), then:') }} <code v-pre>@{{ loreport:form :list="newsletter_list" }}</code></p>
+                <p>{{ __('Tag the readers who sign up there (the book page, say):') }} <code v-pre>@{{ loreport:form tags="Starling Gambit page" }}</code></p>
+                <p>{{ __('Let editors place forms in the content: in a Bard or Replicator field, add a set that imports the "LorePort signup form" fieldset, then show it in the field\'s loop with') }} <code v-pre>@{{ loreport:set }}</code></p>
                 <p class="text-gray-600 dark:text-gray-400">{{ __('Other options: description, button, name="false", style="plain", class. Readers tick a consent box with the list\'s wording; the form works without JavaScript and on cached pages.') }}</p>
             </div>
         </ui-card-panel>
