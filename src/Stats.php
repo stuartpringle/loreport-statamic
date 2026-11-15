@@ -5,7 +5,7 @@ namespace LorePort\Statamic;
 use Illuminate\Support\Facades\Cache;
 
 /**
- * Figures from LorePort for the Website page and the dashboard widget,
+ * Figures from LorePort for the Settings page and the dashboard widget,
  * cached for five minutes so neither waits on LorePort every time.
  */
 class Stats

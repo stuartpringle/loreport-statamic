@@ -54,7 +54,7 @@ class EmbedController extends CpController
 
         return response()->json([
             'message' => match (true) {
-                $code === 'no_website' => __('In LorePort, go to Settings → API and webhooks and add this site\'s address (:url) to the key. Only that site can show LorePort\'s pages.', ['url' => WebsiteController::siteUrl()]),
+                $code === 'no_website' => __('In LorePort, go to Settings → API and webhooks and add this site\'s address (:url) to the key. Only that site can show LorePort\'s pages.', ['url' => SettingsController::siteUrl()]),
                 $response['status'] === 403 && $code !== 'plan_has_no_api' => __('This API key can\'t show LorePort\'s pages here yet. In LorePort, go to Settings → API and webhooks: give the key the "Show Subscribers, Lists and Newsletters inside your website" permission, and add this site\'s address to it.'),
                 $response['status'] === 0 => __('LorePort couldn\'t be reached. Please try again in a moment.'),
                 default => (string) $response['error'],

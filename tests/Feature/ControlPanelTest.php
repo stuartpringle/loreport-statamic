@@ -10,7 +10,7 @@ use LorePort\Statamic\Tests\TestCase;
 use Statamic\Facades\Role;
 use Statamic\Facades\User;
 
-/** The LorePort menu: LorePort's own pages in a frame, and the Website page. */
+/** The LorePort menu: LorePort's own pages in a frame, and the Settings page. */
 class ControlPanelTest extends TestCase
 {
     private function author(): void

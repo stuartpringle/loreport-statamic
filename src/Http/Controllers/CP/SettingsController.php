@@ -14,11 +14,11 @@ use Statamic\Facades\User;
 use Statamic\Http\Controllers\CP\CpController;
 
 /**
- * LorePort → Website: whether the connection works, how to add forms and the
+ * LorePort → Settings: whether the connection works, how to add forms and the
  * popup, and each list's ID. Subscribers, Lists and Newsletters are LorePort's
  * own pages (EmbedController).
  */
-class WebsiteController extends CpController
+class SettingsController extends CpController
 {
     public function index(Client $client, RetryQueue $queue)
     {
@@ -30,7 +30,7 @@ class WebsiteController extends CpController
         }
         $addon = Addon::get(Settings::PACKAGE);
 
-        return view('loreport::cp.website', [
+        return view('loreport::cp.settings', [
             'title' => __('LorePort settings'),
             'configured' => $client->configured(),
             'data' => $stats->overview(),
