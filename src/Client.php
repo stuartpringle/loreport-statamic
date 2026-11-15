@@ -55,7 +55,7 @@ class Client
         try {
             $request = Http::withToken($this->key())
                 ->acceptJson()
-                ->withUserAgent('LorePort-Statamic/'.self::VERSION.'; '.url('/'))
+                ->withUserAgent('LorePort-Statamic/'.self::VERSION.'; '.(config('app.url') ?: url('/')))
                 ->timeout((int) config('loreport.timeout', 8))
                 ->withoutRedirecting();
 

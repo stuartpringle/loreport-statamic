@@ -38,7 +38,7 @@ class WebsiteController extends CpController
             'settingsUrl' => $addon?->settingsUrl(),
             'canEditSettings' => $addon && User::current()?->can('edit '.Settings::PACKAGE.' settings'),
             'loreportUrl' => $client->baseUrl(),
-            'siteUrl' => url('/'),
+            'siteUrl' => self::siteUrl(),
             'defaultList' => Settings::defaultList(),
             'source' => Connection::source(),
             'canConnect' => $this->canConnect(),
@@ -103,6 +103,12 @@ class WebsiteController extends CpController
         }
 
         return back()->with('loreport_success', $message);
+    }
+
+    /** This site's address as visitors see it (APP_URL; the request can carry a proxy's internal one). */
+    public static function siteUrl(): string
+    {
+        return rtrim((string) (config('app.url') ?: url('/')), '/');
     }
 
     private function canConnect(): bool
