@@ -24,7 +24,9 @@ In LorePort, go to **Settings → API and webhooks** and create a key with the *
 LOREPORT_API_KEY=lp_...
 ```
 
-The key stays on your server. It isn't stored in the addon settings, which Statamic saves to a file that is usually committed to git.
+Or paste it into **Tools → LorePort → Settings → Connect**: it's checked with LorePort and stored encrypted under `storage/` (a key in `.env` always wins). Either way the key stays on your server. It isn't stored in the addon settings, which Statamic saves to a file that is usually committed to git.
+
+To connect the site to a different LorePort account or pen name, use **Disconnect** on the same page: it revokes the key in LorePort (unless you untick that), and forgets the key, the list choices in Settings and any signups still waiting to be sent. A key in `.env` is disconnected by removing it there.
 
 Then, in the control panel, open **Addons → LorePort → Settings** and choose a **default list**.
 

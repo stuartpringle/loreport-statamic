@@ -27,7 +27,8 @@ class Client
 
     public function key(): string
     {
-        return trim((string) ($this->key ?? config('loreport.api_key')));
+        // .env first, then a key connected in the control panel.
+        return trim((string) ($this->key ?? (config('loreport.api_key') ?: Connection::storedKey())));
     }
 
     public function baseUrl(): string

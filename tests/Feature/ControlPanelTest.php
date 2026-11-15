@@ -4,6 +4,8 @@ namespace LorePort\Statamic\Tests\Feature;
 
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
+use LorePort\Statamic\Client;
+use LorePort\Statamic\Connection;
 use LorePort\Statamic\Tests\TestCase;
 use Statamic\Facades\Role;
 use Statamic\Facades\User;
@@ -98,5 +100,49 @@ class ControlPanelTest extends TestCase
         $this->get(cp_route('loreport.embedded', 'subscribers'))->assertForbidden();
         $this->postJson(cp_route('loreport.embed-link'), [])->assertForbidden();
         $this->get(cp_route('loreport.index'))->assertForbidden();
+    }
+
+    public function test_connecting_with_a_pasted_key(): void
+    {
+        config(['loreport.api_key' => null]);
+        Http::fake(['loreport.test/api/v1/me' => Http::response(['data' => ['account' => ['name' => 'Ada Starling Books'], 'key' => ['abilities' => []]]])]);
+        $this->author();
+
+        $this->from(cp_route('loreport.index'))->post(cp_route('loreport.connect'), ['key' => 'nonsense'])->assertSessionHas('loreport_error');
+        $this->assertNull(Connection::source());
+
+        $this->post(cp_route('loreport.connect'), ['key' => 'lp_'.str_repeat('a', 40)])
+            ->assertSessionHas('loreport_success', 'Connected to LorePort as Ada Starling Books.');
+        $this->assertSame('stored', Connection::source());
+        $this->assertSame('lp_'.str_repeat('a', 40), app(Client::class)->key());
+        $this->assertStringNotContainsString('lp_', (string) file_get_contents(Connection::path()), 'Stored encrypted.');
+    }
+
+    public function test_disconnecting_revokes_the_key_and_forgets_the_account(): void
+    {
+        config(['loreport.api_key' => null]);
+        Connection::store('lp_'.str_repeat('b', 40));
+        $this->settings(['default_list' => 'list_fantasy', 'popup_title' => 'Hi', 'forms' => [['form' => ['contact'], 'list' => 'list_arc', 'consent_field' => 'subscribe']]]);
+        app(\LorePort\Statamic\Signups\RetryQueue::class)->push(['email' => 'waiting@example.com', 'list_id' => 'list_arc']);
+        Http::fake(['loreport.test/api/v1/me' => Http::response(['data' => ['revoked' => true]])]);
+        $this->author();
+
+        $this->post(cp_route('loreport.disconnect'), ['revoke' => '1'])
+            ->assertSessionHas('loreport_success', fn ($m) => str_contains($m, 'revoked'));
+
+        Http::assertSent(fn (Request $request) => $request->method() === 'DELETE' && str_ends_with($request->url(), '/api/v1/me'));
+        $this->assertNull(Connection::source());
+        $this->assertSame(0, app(\LorePort\Statamic\Signups\RetryQueue::class)->count());
+        $this->assertSame('', \LorePort\Statamic\Settings::defaultList());
+        $this->assertSame([], \LorePort\Statamic\Settings::forms(), 'The form mapping keeps its other settings but has no list.');
+        $this->assertSame('Hi', \LorePort\Statamic\Settings::get('popup_title'));
+    }
+
+    public function test_a_key_in_env_is_disconnected_in_env(): void
+    {
+        $this->author();
+        $this->from(cp_route('loreport.index'))->post(cp_route('loreport.disconnect'), ['revoke' => '1'])
+            ->assertSessionHas('loreport_error', fn ($m) => str_contains($m, '.env'));
+        Http::assertNothingSent();
     }
 }

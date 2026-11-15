@@ -2,7 +2,10 @@
 
 namespace LorePort\Statamic\Http\Controllers\CP;
 
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use LorePort\Statamic\Client;
+use LorePort\Statamic\Connection;
 use LorePort\Statamic\Settings;
 use LorePort\Statamic\Signups\RetryQueue;
 use LorePort\Statamic\Stats;
@@ -37,6 +40,79 @@ class WebsiteController extends CpController
             'loreportUrl' => $client->baseUrl(),
             'siteUrl' => url('/'),
             'defaultList' => Settings::defaultList(),
+            'source' => Connection::source(),
+            'canConnect' => $this->canConnect(),
         ]);
+    }
+
+    /** Connects with a pasted key, after checking it with LorePort. */
+    public function connect(Request $request): RedirectResponse
+    {
+        abort_unless($this->canConnect(), 403);
+        $key = trim((string) $request->input('key', ''));
+
+        if (! Connection::looksLikeKey($key)) {
+            return back()->with('loreport_error', __('That doesn\'t look like a LorePort API key (they start with lp_).'));
+        }
+        $response = (new Client($key))->request('GET', 'me');
+        if ($response['status'] !== 200) {
+            return back()->with('loreport_error', __('LorePort didn\'t accept that key: :error', ['error' => $response['error']]));
+        }
+
+        Connection::store($key);
+        $this->forgetFigures();
+
+        return back()->with('loreport_success', __('Connected to LorePort as :name.', ['name' => $response['body']['data']['account']['name'] ?? '']));
+    }
+
+    /**
+     * Disconnects, so the site can be connected to another account: revokes
+     * the key in LorePort (unless asked not to), forgets it, every list choice
+     * in the settings and any signups still waiting (they belong to the old
+     * account). A key in .env can only be removed from .env.
+     */
+    public function disconnect(Request $request, Client $client, RetryQueue $queue): RedirectResponse
+    {
+        abort_unless($this->canConnect(), 403);
+        if (Connection::source() === 'env') {
+            return back()->with('loreport_error', __('This site is connected through LOREPORT_API_KEY in .env: remove it there to disconnect.'));
+        }
+
+        $revoked = null;
+        if ($client->configured() && $request->boolean('revoke')) {
+            $revoked = $client->request('DELETE', 'me')['status'] === 200;
+        }
+
+        Connection::forget();
+        @unlink($queue->path());
+        $addon = Addon::get(Settings::PACKAGE);
+        if ($addon) {
+            $settings = $addon->settings();
+            $values = $settings->raw();
+            unset($values['default_list']);
+            $values['forms'] = array_map(fn ($row) => is_array($row) ? ['list' => null] + $row : $row, (array) ($values['forms'] ?? []));
+            $settings->set($values)->save();
+        }
+        $this->forgetFigures();
+
+        $message = __('Disconnected from LorePort. Signup forms are hidden until you connect again.');
+        if ($revoked === true) {
+            $message .= ' '.__('The API key was revoked in LorePort.');
+        } elseif ($revoked === false) {
+            $message .= ' '.__('LorePort couldn\'t be reached to revoke the key: revoke it yourself in LorePort under Settings → API and webhooks.');
+        }
+
+        return back()->with('loreport_success', $message);
+    }
+
+    private function canConnect(): bool
+    {
+        return (bool) User::current()?->can('edit '.Settings::PACKAGE.' settings');
+    }
+
+    private function forgetFigures(): void
+    {
+        app(Stats::class)->forget();
+        app(Client::class)->forgetLists();
     }
 }

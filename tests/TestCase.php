@@ -41,6 +41,7 @@ abstract class TestCase extends AddonTestCase
     protected function tearDown(): void
     {
         @unlink(app(RetryQueue::class)->path());
+        \LorePort\Statamic\Connection::forget();
         Addon::get(Settings::PACKAGE)?->settings()->delete();
 
         parent::tearDown();

@@ -22,15 +22,33 @@
     </ui-header>
 
     <div class="space-y-6">
+        @if (session('loreport_success'))
+            <ui-alert variant="success"><span v-pre>{{ session('loreport_success') }}</span></ui-alert>
+        @endif
+        @if (session('loreport_error'))
+            <ui-alert variant="error"><span v-pre>{{ session('loreport_error') }}</span></ui-alert>
+        @endif
+
         @if (! $configured)
-            <ui-alert variant="warning" heading="{{ __('Connect LorePort') }}">
-                <p class="mt-1">{{ __('In LorePort, go to Settings → API and webhooks and create a key. Give it "Read pen names, lists and tags" and "Send signups", plus "Show Subscribers, Lists and Newsletters inside your website" with this site\'s address, to manage everything from here. Then add it to this site\'s .env file:') }}</p>
-                <pre class="mt-2 rounded bg-gray-100 px-3 py-2 font-mono text-sm dark:bg-gray-900" v-pre>LOREPORT_API_KEY=lp_...</pre>
-            </ui-alert>
+            <ui-card-panel heading="{{ __('Connect LorePort') }}">
+                <div class="space-y-3 p-2 text-sm">
+                    <p>{{ __('In LorePort, go to Settings → API and webhooks and create a key. Give it "Read pen names, lists and tags" and "Send signups", plus "Show Subscribers, Lists and Newsletters inside your website" with this site\'s address (:url) to manage everything from here.', ['url' => $siteUrl]) }}</p>
+                    @if ($canConnect)
+                        <form method="POST" action="{{ cp_route('loreport.connect') }}" class="flex flex-wrap items-center gap-2">
+                            <input type="hidden" name="_token" value="{{ csrf_token() }}">
+                            <input type="password" name="key" required autocomplete="off" placeholder="lp_..." class="min-w-72 flex-1 rounded-lg border border-gray-300 bg-white px-3 py-2 font-mono dark:border-gray-700 dark:bg-gray-900">
+                            <ui-button type="submit" variant="primary" text="{{ __('Connect') }}"></ui-button>
+                        </form>
+                        <p class="text-gray-600 dark:text-gray-400">{{ __('The key is checked with LorePort, then stored encrypted on this server (not in git). Or put it in .env as LOREPORT_API_KEY.') }}</p>
+                    @else
+                        <p class="text-gray-600 dark:text-gray-400">{{ __('Ask someone who can edit LorePort\'s settings to connect it.') }}</p>
+                    @endif
+                </div>
+            </ui-card-panel>
         @elseif ($data['error'] ?? null)
             <ui-alert variant="error" heading="{{ __('LorePort didn\'t answer') }}">
                 <p class="mt-1" v-pre>{{ $data['error'] }}</p>
-                <p class="mt-1">{{ ($data['status'] ?? 0) === 401 ? __('Check LOREPORT_API_KEY in .env: the key may have been revoked.') : __('Signups are kept and sent once LorePort is back.') }}</p>
+                <p class="mt-1">{{ ($data['status'] ?? 0) === 401 ? __('The key may have been revoked: disconnect below and connect with a new one.') : __('Signups are kept and sent once LorePort is back.') }}</p>
             </ui-alert>
         @else
             <ui-card-panel heading="{{ __('Connection') }}">
@@ -41,6 +59,23 @@
                     @endif
                     @if (in_array('dashboard:embed', $abilities, true))
                         <p class="text-gray-600 dark:text-gray-400" v-pre>{{ __('Subscribers, Lists and Newsletters (in the LorePort menu) are LorePort\'s own pages. The key\'s website in LorePort must be :url.', ['url' => $siteUrl]) }}</p>
+                    @endif
+                </div>
+            </ui-card-panel>
+        @endif
+
+        @if ($configured && $canConnect)
+            <ui-card-panel heading="{{ __('Disconnect') }}">
+                <div class="space-y-3 p-2 text-sm">
+                    @if ($source === 'env')
+                        <p>{{ __('This site is connected through LOREPORT_API_KEY in .env. To disconnect, remove it from .env (and revoke the key in LorePort under Settings → API and webhooks).') }}</p>
+                    @else
+                        <p>{{ __('To connect this site to a different LorePort account or pen name. The key and the list choices in Settings are removed, and signups still waiting to reach LorePort are dropped (they belong to this account). Forms and the popup are hidden until you connect again.') }}</p>
+                        <form method="POST" action="{{ cp_route('loreport.disconnect') }}" onsubmit="return confirm('{{ __('Disconnect this site from LorePort?') }}')" class="space-y-3">
+                            <input type="hidden" name="_token" value="{{ csrf_token() }}">
+                            <label class="flex items-center gap-2"><input type="checkbox" name="revoke" value="1" checked> {{ __('Also revoke this key in LorePort, so it stops working everywhere') }}</label>
+                            <ui-button type="submit" variant="danger" text="{{ __('Disconnect from LorePort') }}"></ui-button>
+                        </form>
                     @endif
                 </div>
             </ui-card-panel>

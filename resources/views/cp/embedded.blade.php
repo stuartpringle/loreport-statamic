@@ -83,9 +83,10 @@
         if (event.origin !== origin || event.source !== frame.contentWindow || ! data || data.source !== 'loreport') { return; }
         var inside = /^\/(subscribers|lists|newsletters)(\/|$|\?)/;
         // The frame's session ended (a long idle spell, or the key changed): sign in again
-        // at the same page. At most once a minute, so a blocked cookie can't cause a loop.
+        // at the same page. Automatically at most once a minute, so a blocked cookie can't
+        // cause a loop; a click on the frame's Refresh button (manual) always goes through.
         if (data.type === 'expired') {
-            if (Date.now() - signedInAt > 60000) {
+            if (data.manual === true || Date.now() - signedInAt > 60000) {
                 var current = new URL(window.location.href).searchParams.get('path');
                 openAt(typeof data.path === 'string' && inside.test(data.path) ? data.path : (current || box.dataset.path));
             }
