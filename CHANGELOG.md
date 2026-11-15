@@ -2,7 +2,13 @@
 
 ## 0.1.0
 
-- Connect with a key pasted in the control panel (stored encrypted), and Disconnect (revokes the key in LorePort).
-- Subscribers, Lists and Newsletters are LorePort's own pages in the control panel (embedded mode), replacing the addon's own Overview and Subscribers pages; a Website page with setup and how-to; popup defaults in Settings.
-- A popup (`{{ loreport:popup }}`, `{{ loreport:popup_button }}`, or any `data-loreport-open` button), a Subscribers page in the control panel, a dashboard widget, bounces and spam complaints in newsletter results, and a required consent checkbox on signup forms.
-- First release: the `{{ loreport:form }}` tag (card or plain, stacked or inline, or your own markup as a tag pair), a "LorePort list" fieldtype, Statamic Forms opt-ins with a consent field, a control panel page with list counts, recent newsletter results and usage, addon settings, spam checks (honeypot, signed time check, per-IP limit) and a retry queue for when LorePort can't be reached.
+First release.
+
+- **Signup form tag:** `{{ loreport:form }}`, card or plain, stacked or inline, or your own markup as a tag pair. A required consent checkbox shows the list's consent statement. Works without JavaScript.
+- **Popup:** `{{ loreport:popup }}`, opened by `{{ loreport:popup_button }}` or any `data-loreport-open` button, optionally on its own after a delay (defaults in Settings).
+- **"LorePort list" fieldtype**, so each entry can sign readers up to its own list.
+- **Statamic Forms opt-ins:** a ticked consent field signs the submitter up to the form's list.
+- **Control panel:** LorePort's own Subscribers, Lists and Newsletters pages, shown inside Statamic (embedded mode), plus a Settings page with the connection, setup help and list IDs, and a dashboard widget with the newest subscribers.
+- **Connect and Disconnect** in the control panel: the pasted key is checked with LorePort and stored encrypted; Disconnect revokes it in LorePort. A key in `.env` still works and always wins.
+- **Spam checks:** honeypot, signed time check and a per-IP limit, with no CSRF token, so forms work with full static caching.
+- **Retry queue:** signups that can't reach LorePort wait on the site and are retried for up to a week (scheduler, `php please loreport:retry`, or the next signup).

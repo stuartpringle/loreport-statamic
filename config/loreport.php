@@ -4,8 +4,10 @@ return [
 
     /*
     | Your LorePort API key (Settings → API and webhooks in LorePort). It needs
-    | the "lists:read" and "signups:write" permissions, plus "newsletters:read"
-    | for newsletter results in the control panel. Keep it in .env, never in
+    | the "lists:read" and "signups:write" permissions, plus "subscribers:read"
+    | for the dashboard widget and "Show Subscribers, Lists and Newsletters
+    | inside your website" for those pages in the control panel. Keep it in
+    | .env (or use Connect in the control panel), never in
     | the addon settings, which Statamic saves to a file that is usually in git.
     */
     'api_key' => env('LOREPORT_API_KEY'),
