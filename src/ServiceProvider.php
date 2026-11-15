@@ -67,7 +67,7 @@ class ServiceProvider extends AddonServiceProvider
                     'Subscribers' => cp_route('loreport.embedded', 'subscribers'),
                     'Lists' => cp_route('loreport.embedded', 'lists'),
                     'Newsletters' => cp_route('loreport.embedded', 'newsletters'),
-                    'Website' => cp_route('loreport.index'),
+                    'Settings' => cp_route('loreport.index'),
                 ]);
         });
     }

@@ -6,7 +6,7 @@ Newsletter signup forms for authors, connected to [LorePort](https://loreport.ca
 - **A "LorePort list" field** for blueprints, so each book or series page can sign readers up to its own list.
 - **Statamic forms:** add a "subscribe" checkbox to any form (a contact form, say). People who tick it are signed up; people who don't, never are.
 - **A popup:** `{{ loreport:popup }}` once in your layout, opened by any button (`{{ loreport:popup_button }}`, or your own with `data-loreport-open`), and optionally on its own after a delay.
-- **LorePort in the control panel:** your **Subscribers**, **Lists** and **Newsletters** (writing, sections, layouts, scheduling and results) are LorePort's own pages, shown in Statamic's control panel, so they're always the same as in LorePort. Plus a **Website** page explaining forms and the popup, and a **dashboard widget** with the newest subscribers.
+- **LorePort in the control panel:** your **Subscribers**, **Lists** and **Newsletters** (writing, sections, layouts, scheduling and results) are LorePort's own pages, shown in Statamic's control panel, so they're always the same as in LorePort. Plus a **Settings** page explaining forms and the popup, and a **dashboard widget** with the newest subscribers.
 
 Signups go to LorePort the same way its own forms do: double opt-in where the list uses it, and a consent record with the reader's IP address, browser and the wording they agreed to. If LorePort can't be reached, signups wait on your site and are retried for up to a week.
 
@@ -172,8 +172,8 @@ php artisan vendor:publish --tag=loreport-config
 
 **Tools → LorePort** has:
 
-- **Subscribers, Lists, Newsletters:** LorePort's own pages, shown in a frame. Everything you do in LorePort's back end works here, except pen names, plan, billing and sending setup (those open LorePort in a new tab). For these, the API key needs the **"Show Subscribers, Lists and Newsletters inside your website"** permission, and in LorePort (Settings → API and webhooks) the key's **website** must be this site's address: only that site can show the pages. Each time a page opens, the addon asks LorePort for a one-use sign-in link; in the frame you act as the person who created the key.
-- **Website:** whether the connection works, how to add forms and the popup, and your list IDs.
+- **Subscribers, Lists, Newsletters:** LorePort's own pages, shown in a frame. Everything you do in LorePort's back end works here, except pen names, plan, billing and sending setup (those open LorePort in a new tab). For these, the API key needs the **"Show Subscribers, Lists and Newsletters inside your website"** permission, and in LorePort (Settings → API and webhooks) the key's **website** must be this site's address: only that site can show the pages. Each time a page opens, the addon asks LorePort for a one-use sign-in link; in the frame you act as the person who created the key. If the frame's session ends (after a long idle spell), it signs in again by itself and reopens the same page.
+- **Settings:** whether the connection works, how to add forms and the popup, and your list IDs.
 
 For the **dashboard widget**, add it in `config/statamic/cp.php`:
 

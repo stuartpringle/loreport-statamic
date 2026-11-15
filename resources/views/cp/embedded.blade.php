@@ -47,31 +47,51 @@
         }
     }
 
-    fetch(box.dataset.link, {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': box.dataset.token },
-        body: JSON.stringify({ path: box.dataset.path })
-    })
-        .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, data: j }; }); })
-        .then(function (result) {
-            if (! result.ok || ! result.data.url) {
-                fail(result.data.message || 'LorePort couldn\'t be opened.', result.data.open);
-                return;
-            }
-            frame.addEventListener('load', function () { loading.classList.add('hidden'); });
-            frame.classList.remove('hidden');
-            fit();
-            frame.src = result.data.url;
+    var signedInAt = 0;
+
+    // Asks for a fresh one-use sign-in link and opens it in the frame.
+    function openAt(path) {
+        signedInAt = Date.now();
+        fetch(box.dataset.link, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': box.dataset.token },
+            body: JSON.stringify({ path: path })
         })
-        .catch(function () { fail('LorePort couldn\'t be reached. Please try again in a moment.'); });
+            .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, data: j }; }); })
+            .then(function (result) {
+                if (! result.ok || ! result.data.url) {
+                    frame.classList.add('hidden');
+                    fail(result.data.message || 'LorePort couldn\'t be opened.', result.data.open);
+                    return;
+                }
+                frame.classList.remove('hidden');
+                fit();
+                frame.src = result.data.url;
+            })
+            .catch(function () { fail('LorePort couldn\'t be reached. Please try again in a moment.'); });
+    }
+
+    frame.addEventListener('load', function () { loading.classList.add('hidden'); });
+    openAt(box.dataset.path);
 
     window.addEventListener('resize', fit);
 
     // The frame says which LorePort page it's on: keep this page's address in step.
     window.addEventListener('message', function (event) {
         var data = event.data;
-        if (event.origin !== origin || event.source !== frame.contentWindow || ! data || data.source !== 'loreport' || data.type !== 'navigate') { return; }
+        if (event.origin !== origin || event.source !== frame.contentWindow || ! data || data.source !== 'loreport') { return; }
+        var inside = /^\/(subscribers|lists|newsletters)(\/|$|\?)/;
+        // The frame's session ended (a long idle spell, or the key changed): sign in again
+        // at the same page. At most once a minute, so a blocked cookie can't cause a loop.
+        if (data.type === 'expired') {
+            if (Date.now() - signedInAt > 60000) {
+                var current = new URL(window.location.href).searchParams.get('path');
+                openAt(typeof data.path === 'string' && inside.test(data.path) ? data.path : (current || box.dataset.path));
+            }
+            return;
+        }
+        if (data.type !== 'navigate') { return; }
         if (typeof data.path !== 'string' || ! /^\/(subscribers|lists|newsletters)(\/|$|\?)/.test(data.path)) { return; }
         var url = new URL(window.location.href);
         url.searchParams.set('path', data.path);

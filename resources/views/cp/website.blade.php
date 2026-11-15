@@ -1,5 +1,5 @@
 @extends('statamic::layout')
-@section('title', __('LorePort on your website'))
+@section('title', __('LorePort settings'))
 
 {{--
     Statamic compiles this page's HTML as a Vue template, so anything from
@@ -11,12 +11,12 @@
 @endphp
 
 @section('content')
-    <ui-header title="{{ __('LorePort on your website') }}" icon="mail">
+    <ui-header title="{{ __('LorePort settings') }}" icon="mail">
         @if ($configured)
             <ui-button href="{{ cp_route('loreport.index') }}?refresh=1" icon="sync" text="{{ __('Refresh') }}"></ui-button>
         @endif
         @if ($canEditSettings && $settingsUrl)
-            <ui-button href="{{ $settingsUrl }}" icon="cog" text="{{ __('Settings') }}"></ui-button>
+            <ui-button href="{{ $settingsUrl }}" icon="cog" text="{{ __('Edit settings') }}"></ui-button>
         @endif
         <ui-button href="{{ $loreportUrl }}/dashboard" target="_blank" variant="primary" icon-append="external-link" text="{{ __('Open LorePort') }}"></ui-button>
     </ui-header>

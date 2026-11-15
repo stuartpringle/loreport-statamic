@@ -28,7 +28,7 @@ class WebsiteController extends CpController
         $addon = Addon::get(Settings::PACKAGE);
 
         return view('loreport::cp.website', [
-            'title' => __('LorePort on your website'),
+            'title' => __('LorePort settings'),
             'configured' => $client->configured(),
             'data' => $stats->overview(),
             'waiting' => $queue->count(),
