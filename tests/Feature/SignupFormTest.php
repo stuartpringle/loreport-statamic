@@ -37,7 +37,7 @@ class SignupFormTest extends TestCase
         $this->assertStringContainsString('loreport-signup--plain', $html);
         $this->assertStringContainsString('Get the next chapter first', $html);
         $this->assertStringContainsString('Yes, email me about new books.', $html, 'The list\'s consent statement is shown.');
-        $this->assertStringContainsString('/!/loreport/signup', $html);
+        $this->assertStringContainsString('action="/!/loreport/signup"', $html, 'A path, so it works behind any proxy.');
         $this->assertStringContainsString('/!/loreport/form.css?v=', $html);
         $this->assertMatchesRegularExpression('/name="loreport_token" value="([^"]+)"/', $html);
         preg_match('/name="loreport_token" value="([^"]+)"/', $html, $m);
@@ -56,7 +56,7 @@ class SignupFormTest extends TestCase
 
         $html = $this->antlers('{{ loreport:form list="list_fantasy" }}<form action="{{ action }}">{{ fields }}<input name="{{ email_field }}"><small>{{ consent }}</small></form>{{ /loreport:form }}');
 
-        $this->assertStringContainsString('action="http://localhost/!/loreport/signup"', $html);
+        $this->assertStringContainsString('action="/!/loreport/signup"', $html);
         $this->assertStringContainsString('name="loreport_token"', $html);
         $this->assertStringContainsString('name="loreport_website"', $html);
         $this->assertStringContainsString('<input name="loreport_email">', $html);
@@ -98,11 +98,16 @@ class SignupFormTest extends TestCase
         $this->fakeLorePort(['outcome' => 'subscribed']);
 
         $this->signup([], false, ['Referer' => 'http://localhost/books/starling?ref=home#top'])
-            ->assertRedirect('http://localhost/books/starling?ref=home&loreport_status=subscribed&loreport_form=loreport-signup-1#loreport-signup-1');
+            ->assertRedirect('/books/starling?ref=home&loreport_status=subscribed&loreport_form=loreport-signup-1#loreport-signup-1');
 
         // A referer on another site isn't followed.
         $this->signup(['loreport_email' => 'two@example.com'], false, ['Referer' => 'https://evil.example/'])
-            ->assertRedirect('http://localhost?loreport_status=subscribed&loreport_form=loreport-signup-1#loreport-signup-1');
+            ->assertRedirect('/?loreport_status=subscribed&loreport_form=loreport-signup-1#loreport-signup-1');
+
+        // Behind a proxy the request's host is the container's, but APP_URL's host is the site's.
+        config(['app.url' => 'https://author.example']);
+        $this->signup(['loreport_email' => 'three@example.com'], false, ['Referer' => 'https://author.example/news'])
+            ->assertRedirect('/news?loreport_status=subscribed&loreport_form=loreport-signup-1#loreport-signup-1');
     }
 
     public function test_the_answer_shows_on_the_page_after_a_plain_post(): void

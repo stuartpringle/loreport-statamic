@@ -67,8 +67,13 @@ class FormRenderer
     }
 
     /** Addresses under Statamic's action prefix, such as /!/loreport/signup. */
+    /**
+     * A path, not a full URL: behind a proxy that Laravel doesn't trust, url()
+     * gives the container's own address (http://127.0.0.1:port), which visitors
+     * can't reach. A path always posts to the site the visitor is on.
+     */
     public static function actionUrl(string $path): string
     {
-        return url(trim((string) config('statamic.routes.action', '!'), '/').'/loreport/'.$path);
+        return rtrim(request()->getBaseUrl(), '/').'/'.trim((string) config('statamic.routes.action', '!'), '/').'/loreport/'.$path;
     }
 }

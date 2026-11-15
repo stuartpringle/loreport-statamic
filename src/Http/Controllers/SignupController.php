@@ -84,14 +84,16 @@ class SignupController extends Controller
     /** Back to the page the form was on (on this site only), showing the answer. */
     private function back(Request $request, string $status): string
     {
+        // Back to the same page, as a path: only this site's pages (the
+        // request's host or APP_URL's, which differ behind some proxies).
         $previous = (string) $request->headers->get('referer', '');
-        if ($previous === '' || parse_url($previous, PHP_URL_HOST) !== $request->getHost()) {
-            $previous = url('/');
-        }
+        $host = parse_url($previous, PHP_URL_HOST);
+        $ours = array_filter([$request->getHost(), parse_url((string) config('app.url'), PHP_URL_HOST)]);
+        $path = $previous !== '' && in_array($host, $ours, true) ? (string) parse_url($previous, PHP_URL_PATH) : '';
+        $query = $path !== '' ? (string) parse_url($previous, PHP_URL_QUERY) : '';
+        $path = '/'.ltrim($path, '/');
 
         $form = preg_replace('/[^a-z0-9-]/', '', (string) $request->input('loreport_form', ''));
-        $base = strtok($previous, '#');
-        [$path, $query] = array_pad(explode('?', $base, 2), 2, '');
         parse_str($query, $params);
         unset($params['loreport_status'], $params['loreport_form']);
         $params += ['loreport_status' => $status, 'loreport_form' => $form];
