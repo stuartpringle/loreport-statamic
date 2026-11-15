@@ -17,7 +17,7 @@ class FormRenderer
     }
 
     /**
-     * @param  array{list: string, title?: string, description?: string, button?: string, name?: bool, layout?: string, style?: string, class?: string, source?: string}  $options
+     * @param  array{list: string, title?: string, description?: string, button?: string, name?: bool, layout?: string, style?: string, class?: string, source?: string, tags?: list<string>}  $options
      */
     public function render(array $options): string
     {
@@ -32,7 +32,7 @@ class FormRenderer
         return view('loreport::form', [
             'id' => $id,
             'action' => self::actionUrl('signup'),
-            'token' => FormToken::make($listId),
+            'token' => FormToken::make($listId, null, Tags::clean($options['tags'] ?? [])),
             'source' => mb_substr((string) ($options['source'] ?? ''), 0, 80),
             'title' => trim((string) ($options['title'] ?? '')),
             'description' => trim((string) ($options['description'] ?? '')),

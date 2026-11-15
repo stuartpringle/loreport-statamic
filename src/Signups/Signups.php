@@ -26,7 +26,7 @@ class Signups
     /**
      * Sends one signup.
      *
-     * @param  array{email: string, list_id: string, name?: string|null, ip?: string|null, user_agent?: string|null, source?: string|null, consent_text?: string|null}  $signup
+     * @param  array{email: string, list_id: string, name?: string|null, ip?: string|null, user_agent?: string|null, source?: string|null, consent_text?: string|null, tags?: list<string>}  $signup
      * @return string pending, subscribed, already, refused, invalid, queued or error
      */
     public function submit(array $signup, bool $queueOnFailure = true): string
@@ -137,6 +137,7 @@ class Signups
             'user_agent' => $text($signup['user_agent'] ?? null, 500),
             'source' => $text($signup['source'] ?? null, 100),
             'consent_text' => $text($signup['consent_text'] ?? null, 1000),
+            'tags' => Tags::clean($signup['tags'] ?? []) ?: null,
         ], fn ($value) => $value !== null);
     }
 }

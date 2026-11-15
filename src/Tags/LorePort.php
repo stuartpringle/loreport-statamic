@@ -20,6 +20,8 @@ use Statamic\Tags\Tags;
  *   name         false to ask for the email address only
  *   layout       stacked (default) or inline (email and button on one line)
  *   style        card (default) or plain
+ *   tags         LorePort tags to add to readers who sign up here: "Book 2 page, Website",
+ *                or a Taggable field (:tags="newsletter_tags")
  *   class        extra CSS classes
  *   assets       false to leave out the stylesheet and script (if you include them yourself)
  *
@@ -48,7 +50,7 @@ class LorePort extends Tags
 
         if ($this->isPair) {
             $list = $client->findList($listId);
-            $token = FormToken::make($listId);
+            $token = FormToken::make($listId, null, $this->tags());
 
             return $this->parse([
                 'action' => FormRenderer::actionUrl('signup'),
@@ -82,7 +84,14 @@ class LorePort extends Tags
             'class' => (string) $this->params->get('class', ''),
             'assets' => $this->params->bool('assets', true),
             'source' => $this->source(),
+            'tags' => $this->tags(),
         ];
+    }
+
+    /** @return list<string> */
+    private function tags(): array
+    {
+        return \LorePort\Statamic\Signups\Tags::clean($this->params->get('tags'));
     }
 
     /**

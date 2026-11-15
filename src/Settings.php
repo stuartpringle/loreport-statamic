@@ -25,9 +25,20 @@ class Settings
     }
 
     /**
+     * Tags added to everyone who signs up on this site (Settings → Signup
+     * forms), on top of the form's own.
+     *
+     * @return list<string>
+     */
+    public static function siteTags(): array
+    {
+        return Signups\Tags::clean(self::get('signup_tags'));
+    }
+
+    /**
      * Statamic forms that sign people up, keyed by form handle.
      *
-     * @return array<string, array{list: string, consent_field: string, email_field: string, name_field: string}>
+     * @return array<string, array{list: string, consent_field: string, email_field: string, name_field: string, tags: list<string>}>
      */
     public static function forms(): array
     {
@@ -49,6 +60,7 @@ class Settings
                 'consent_field' => $consent,
                 'email_field' => trim((string) ($row['email_field'] ?? '')) ?: 'email',
                 'name_field' => trim((string) ($row['name_field'] ?? '')) ?: 'name',
+                'tags' => Signups\Tags::clean($row['tags'] ?? null),
             ];
         }
 

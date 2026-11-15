@@ -13,6 +13,12 @@ tabs:
               display: 'Default list'
               instructions: 'Used by {{ loreport:form }} when the tag doesn''t name a list.'
               placeholder: 'Choose a list'
+          -
+            handle: signup_tags
+            field:
+              type: taggable
+              display: 'Tags for every signup'
+              instructions: 'Added in LorePort to everyone who signs up on this site (for example "Website"), on top of a form''s own tags="..." parameter. New tags are created in LorePort.'
       -
         display: Popup
         instructions: 'Used by {{ loreport:popup }} (put it once in your layout) unless the tag says otherwise. Any button or link with data-loreport-open, or a link to #loreport-popup, opens it.'
@@ -93,3 +99,9 @@ tabs:
                     instructions: 'Or several, such as "first_name, last_name".'
                     default: name
                     width: 33
+                -
+                  handle: tags
+                  field:
+                    type: taggable
+                    display: Tags
+                    instructions: 'LorePort tags for people who sign up through this form (for example "Contact form").'

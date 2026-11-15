@@ -8,8 +8,10 @@ use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\RateLimiter;
 use LorePort\Statamic\Client;
+use LorePort\Statamic\Settings;
 use LorePort\Statamic\Signups\FormToken;
 use LorePort\Statamic\Signups\Signups;
+use LorePort\Statamic\Signups\Tags;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -44,6 +46,7 @@ class SignupController extends Controller
                 'user_agent' => (string) $request->userAgent(),
                 'source' => 'statamic:form'.($page !== '' ? ':'.$page : ''),
                 'consent_text' => Signups::consentText($client->findList($token['list_id'])),
+                'tags' => Tags::clean($token['tags'], Settings::siteTags()),
             ]);
         }
 

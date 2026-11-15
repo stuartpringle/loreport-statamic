@@ -93,6 +93,44 @@ class SignupFormTest extends TestCase
         });
     }
 
+    public function test_tags_from_the_tag_and_settings_go_with_the_signup(): void
+    {
+        $this->fakeLorePort();
+        $this->settings(['default_list' => 'list_fantasy', 'signup_tags' => ['Website']]);
+
+        $html = $this->antlers('{{ loreport:form :tags="book_tags" }}', ['book_tags' => ['Starling page', 'website', 'Bad|name, split']]);
+        preg_match('/name="loreport_token" value="([^"]+)"/', $html, $m);
+        $token = FormToken::read(html_entity_decode($m[1]));
+        $this->assertSame(['Starling page', 'website', 'Bad name split'], $token['tags']);
+
+        $this->travel(5)->seconds();
+        $this->signup(['loreport_token' => html_entity_decode($m[1])])->assertOk();
+        Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/signups')
+            && $request['tags'] === ['Starling page', 'website', 'Bad name split']);
+
+        // A string works too, and the tag pair carries them in its token.
+        $pair = $this->antlers('{{ loreport:form tags="Book 2, Book 2 " }}{{ fields }}{{ /loreport:form }}');
+        preg_match('/name="loreport_token" value="([^"]+)"/', $pair, $m);
+        $this->assertSame(['Book 2'], FormToken::read(html_entity_decode($m[1]))['tags']);
+
+        // Without the form's own tags, the site's are still sent.
+        $this->signup(['loreport_email' => 'other@example.com'])->assertOk();
+        Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/signups') && $request['email'] === 'other@example.com' && $request['tags'] === ['Website']);
+    }
+
+    public function test_tags_cant_be_changed_by_the_reader(): void
+    {
+        $this->fakeLorePort();
+        $token = FormToken::make('list_fantasy', now()->getTimestamp() - 10, ['Starling page']);
+        [, $signature] = explode('.', $token);
+        $forged = rtrim(strtr(base64_encode('list_fantasy|'.(now()->getTimestamp() - 10).'|Free money'), '+/', '-_'), '=').'.'.$signature;
+
+        $this->signup(['loreport_token' => $forged, 'tags' => ['Hacked']])->assertStatus(400);
+        $this->signup(['loreport_token' => $token, 'tags' => ['Hacked'], 'loreport_tags' => 'Hacked'])->assertOk();
+        Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/signups') && $request['tags'] === ['Starling page']);
+        Http::assertNotSent(fn (Request $request) => in_array('Hacked', (array) ($request['tags'] ?? []), true) || in_array('Free money', (array) ($request['tags'] ?? []), true));
+    }
+
     public function test_without_javascript_the_reader_returns_to_the_page_with_the_answer(): void
     {
         $this->fakeLorePort(['outcome' => 'subscribed']);

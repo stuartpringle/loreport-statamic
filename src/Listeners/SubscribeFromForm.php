@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\Cache;
 use LorePort\Statamic\Client;
 use LorePort\Statamic\Settings;
 use LorePort\Statamic\Signups\Signups;
+use LorePort\Statamic\Signups\Tags;
 use Statamic\Events\SubmissionCreated;
 
 /**
@@ -50,6 +51,7 @@ class SubscribeFromForm
             'user_agent' => $request?->userAgent(),
             'source' => 'statamic:form:'.$form->handle(),
             'consent_text' => $list['consent_text'] ?? null,
+            'tags' => Tags::clean($setup['tags'], Settings::siteTags()),
         ]);
     }
 

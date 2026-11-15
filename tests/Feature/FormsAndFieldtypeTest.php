@@ -48,6 +48,19 @@ class FormsAndFieldtypeTest extends TestCase
             && $request['source'] === 'statamic:form:contact');
     }
 
+    public function test_a_form_can_tag_the_people_it_signs_up(): void
+    {
+        $this->fakeLorePort(['outcome' => 'subscribed']);
+        $this->settings([
+            'signup_tags' => ['Website'],
+            'forms' => [['form' => ['contact'], 'list' => 'list_arc', 'consent_field' => 'subscribe', 'tags' => ['Contact form', 'website']]],
+        ]);
+
+        $this->send(['subscribe' => ['yes']])->assertRedirect();
+
+        Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/signups') && $request['tags'] === ['Contact form', 'website']);
+    }
+
     public function test_without_the_tick_nobody_is_signed_up(): void
     {
         $this->fakeLorePort();
