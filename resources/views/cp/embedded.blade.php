@@ -10,7 +10,7 @@
     @else
         <div class="loreport-frame py-4" id="loreport-frame" v-pre
              data-link="{{ $linkUrl }}" data-token="{{ csrf_token() }}"
-             data-path="{{ $path }}" data-origin="{{ $origin }}">
+             data-path="{{ $path }}" data-origin="{{ $origin }}" data-sections="{{ json_encode($sections) }}">
             <p class="loreport-frame__loading text-sm text-gray-600 dark:text-gray-400">{{ __('Opening LorePort…') }}</p>
             <div class="loreport-frame__error hidden rounded-lg border border-red-300 bg-red-50 p-4 text-sm text-red-800 dark:border-red-800 dark:bg-red-950 dark:text-red-200"></div>
             {{-- The frame is created by the script below, once Statamic's Vue app has mounted: a frame in this
@@ -88,7 +88,7 @@ function loreportEmbed() {
     window.addEventListener('message', function (event) {
         var data = event.data;
         if (event.origin !== origin || event.source !== frame.contentWindow || ! data || data.source !== 'loreport') { return; }
-        var inside = /^\/(subscribers|lists|newsletters)(\/|$|\?)/;
+        var inside = new RegExp('^/(' + JSON.parse(box.dataset.sections || '[]').map(function (s) { return s.replace(/[^a-z0-9_-]/g, ''); }).join('|') + ')(/|$|\\?)');
         // The frame's session ended (a long idle spell, or the key changed): sign in again
         // at the same page. Automatically at most once a minute, so a blocked cookie can't
         // cause a loop; a click on the frame's Refresh button (manual) always goes through.
@@ -100,7 +100,7 @@ function loreportEmbed() {
             return;
         }
         if (data.type !== 'navigate') { return; }
-        if (typeof data.path !== 'string' || ! /^\/(subscribers|lists|newsletters)(\/|$|\?)/.test(data.path)) { return; }
+        if (typeof data.path !== 'string' || ! inside.test(data.path)) { return; }
         var url = new URL(window.location.href);
         url.searchParams.set('path', data.path);
         window.history.replaceState(window.history.state, '', url.toString());

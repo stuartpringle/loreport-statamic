@@ -32,7 +32,7 @@
         @if (! $configured)
             <ui-card-panel heading="{{ __('Connect LorePort') }}">
                 <div class="space-y-3 p-2 text-sm">
-                    <p>{{ __('In LorePort, go to Settings → API and webhooks and create a key. Give it "Read pen names, lists and tags" and "Send signups", plus "Show Subscribers, Lists and Newsletters inside your website" with this site\'s address (:url) to manage everything from here.', ['url' => $siteUrl]) }}</p>
+                    <p>{{ __('In LorePort, go to Settings → API and webhooks and create a key. Give it "Read pen names, lists and tags" and "Send signups", plus "Show your Dashboard, Newsletters, Subscribers and Books inside your website" with this site\'s address (:url) to manage everything from here.', ['url' => $siteUrl]) }}</p>
                     @if ($canConnect)
                         <form method="POST" action="{{ cp_route('loreport.connect') }}" class="flex flex-wrap items-center gap-2">
                             <input type="hidden" name="_token" value="{{ csrf_token() }}">
@@ -58,7 +58,7 @@
                         <p class="text-amber-700 dark:text-amber-400" v-pre>{{ __('This key is missing: :list. Add them to the key in LorePort (Settings → API and webhooks).', ['list' => implode(', ', $needs)]) }}</p>
                     @endif
                     @if (in_array('dashboard:embed', $abilities, true))
-                        <p class="text-gray-600 dark:text-gray-400" v-pre>{{ __('Subscribers, Lists and Newsletters (in the LorePort menu) are LorePort\'s own pages. The key\'s website in LorePort must be :url.', ['url' => $siteUrl]) }}</p>
+                        <p class="text-gray-600 dark:text-gray-400" v-pre>{{ __('Dashboard, Newsletters, Subscribers and Books (in the LorePort section of the nav) are LorePort\'s own pages. The key\'s website in LorePort must be :url.', ['url' => $siteUrl]) }}</p>
                     @endif
                 </div>
             </ui-card-panel>

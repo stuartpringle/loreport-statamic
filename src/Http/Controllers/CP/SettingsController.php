@@ -15,8 +15,8 @@ use Statamic\Http\Controllers\CP\CpController;
 
 /**
  * LorePort → Settings: whether the connection works, how to add forms and the
- * popup, and each list's ID. Subscribers, Lists and Newsletters are LorePort's
- * own pages (EmbedController).
+ * popup, and each list's ID. The other LorePort pages (Dashboard, Newsletters,
+ * Subscribers, Books) are LorePort's own pages (EmbedController).
  */
 class SettingsController extends CpController
 {
@@ -120,5 +120,6 @@ class SettingsController extends CpController
     {
         app(Stats::class)->forget();
         app(Client::class)->forgetLists();
+        \LorePort\Statamic\Menu::forget();
     }
 }

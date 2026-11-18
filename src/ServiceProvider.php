@@ -61,22 +61,12 @@ class ServiceProvider extends AddonServiceProvider
 
         Permission::extend(function () {
             // The LorePort pages act in LorePort as the person who made the API key.
-            Permission::register('view loreport')->label('Use LorePort (subscribers, lists, newsletters)');
+            Permission::register('view loreport')->label('Use LorePort (dashboard, newsletters, subscribers, books)');
         });
 
-        Nav::extend(function ($nav) {
-            $nav->create('LorePort')
-                ->section('Tools')
-                ->route('loreport.embedded', 'subscribers')
-                ->icon('mail')
-                ->can('view loreport')
-                ->children([
-                    'Subscribers' => cp_route('loreport.embedded', 'subscribers'),
-                    'Lists' => cp_route('loreport.embedded', 'lists'),
-                    'Newsletters' => cp_route('loreport.embedded', 'newsletters'),
-                    'Settings' => cp_route('loreport.index'),
-                ]);
-        });
+        // A LorePort section in the nav, built from LorePort's own menu (Menu),
+        // so new LorePort pages appear without an addon update.
+        Nav::extend(fn ($nav) => app(Menu::class)->addToNav($nav));
     }
 
     protected function schedule(Schedule $schedule): void

@@ -26,13 +26,13 @@ Requires Statamic 6 (Laravel 12 or 13) and PHP 8.2 or newer (8.3 with Laravel 13
 composer require loreport/statamic
 ```
 
-In LorePort, go to **Settings → API and webhooks** and create a key with the **lists:read** and **signups:write** permissions. Add **"Show Subscribers, Lists and Newsletters inside your website"** (and this site's address on the key) to manage everything from the control panel, and **subscribers:read** for the dashboard widget. Then add the key to your site's `.env`:
+In LorePort, go to **Settings → API and webhooks** and create a key with the **lists:read** and **signups:write** permissions. Add **"Show your Dashboard, Newsletters, Subscribers and Books inside your website"** (`dashboard:embed`, plus this site's address on the key) to manage everything from the control panel, and **subscribers:read** for the dashboard widget. Then add the key to your site's `.env`:
 
 ```ini
 LOREPORT_API_KEY=lp_...
 ```
 
-Or paste it into **Tools → LorePort → Settings → Connect**: it's checked with LorePort and stored encrypted under `storage/` (a key in `.env` always wins). Either way the key stays on your server. It isn't stored in the addon settings, which Statamic saves to a file that is usually committed to git.
+Or paste it into **LorePort → Settings → Connect** in the control panel: it's checked with LorePort and stored encrypted under `storage/` (a key in `.env` always wins). Either way the key stays on your server. It isn't stored in the addon settings, which Statamic saves to a file that is usually committed to git.
 
 To connect the site to a different LorePort account or pen name, use **Disconnect** on the same page: it revokes the key in LorePort (unless you untick that), and forgets the key, the list choices in Settings and any signups still waiting to be sent. A key in `.env` is disconnected by removing it there.
 
@@ -245,9 +245,9 @@ php artisan vendor:publish --tag=loreport-config
 
 ## The control panel
 
-**Tools → LorePort** has:
+The control panel's nav has a **LorePort** section:
 
-- **Subscribers, Lists, Newsletters:** LorePort's own pages, shown in a frame. Everything you do in LorePort's back end works here, except pen names, plan, billing and sending setup (those open LorePort in a new tab). For these, the API key needs the **"Show Subscribers, Lists and Newsletters inside your website"** permission, and in LorePort (Settings → API and webhooks) the key's **website** must be this site's address: only that site can show the pages. Each time a page opens, the addon asks LorePort for a one-use sign-in link; in the frame you act as the person who created the key. If the frame's session ends (after a long idle spell), it signs in again by itself and reopens the same page.
+- **Dashboard, Newsletters** (with Surveys & polls, Sections & layouts and Link clicks), **Subscribers** (with Lists and Signup links) and **Books:** LorePort's own pages, shown in a frame. The section comes from LorePort itself (`GET /embed-menu`, cached for a day), so new LorePort pages appear without an addon update; until the site is connected, or if LorePort can't be reached, the addon shows these pages. LorePort's own settings (pen names, sending, plan and billing, API keys) open LorePort in a new tab. For these pages, the API key needs the **"Show your Dashboard, Newsletters, Subscribers and Books inside your website"** permission, and in LorePort (Settings → API and webhooks) the key's **website** must be this site's address: only that site can show the pages. Each time a page opens, the addon asks LorePort for a one-use sign-in link; in the frame you act as the person who created the key. If the frame's session ends (after a long idle spell), it signs in again by itself and reopens the same page.
 - **Settings:** whether the connection works, how to add forms and the popup, and your list IDs.
 
 ![LorePort's Subscribers page inside the control panel](docs/screenshots/cp-subscribers.png)

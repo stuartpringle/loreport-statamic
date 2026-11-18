@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0
+
+- **All of LorePort's everyday pages in the control panel**, in their own **LorePort** section of the nav: Dashboard, Newsletters (with Surveys & polls, Sections & layouts and Link clicks), Subscribers (with Lists and Signup links), Books, and the addon's Settings. The section comes from LorePort (`GET /embed-menu`, cached for a day, refreshed when you connect or disconnect), so new LorePort pages appear without an addon update. Until the site is connected, or if LorePort can't be reached, the addon shows its own copy of the menu.
+- The LorePort section replaces the LorePort item under Tools, and opens on the Dashboard. Old Subscribers, Lists and Newsletters addresses still work.
+- The "Use LorePort" permission now covers the dashboard and books too.
+
 ## 0.1.0
 
 First release.
