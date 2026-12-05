@@ -29,7 +29,8 @@ class Menu
             return $cached;
         }
 
-        $response = $this->client->request('GET', 'embed-menu');
+        // A short wait: this runs while the control panel's nav is built.
+        $response = $this->client->request('GET', 'embed-menu', null, 3);
         $items = $response['status'] === 200 ? self::clean((array) ($response['body']['data'] ?? [])) : [];
         if ($items === []) {
             Cache::put(self::CACHE, self::fallback(), now()->addMinutes(5));

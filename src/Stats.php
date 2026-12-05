@@ -48,15 +48,17 @@ class Stats
             return null;
         }
 
+        // Kept as ['rows' => ...] so "no permission" or "LorePort is down" is remembered too:
+        // a null from the cache would mean asking LorePort again on every dashboard view.
         return Cache::remember(self::RECENT_CACHE.'.'.$count, now()->addMinutes(5), function () use ($count) {
             $response = $this->client->request('GET', 'subscribers?sort=joined&dir=desc&per_page='.$count);
             if ($response['status'] !== 200) {
-                return null;
+                return ['rows' => null];
             }
             $names = array_column($this->client->lists(), 'name', 'id');
 
-            return array_map(fn (array $s) => self::summary($s, $names), (array) ($response['body']['data'] ?? []));
-        });
+            return ['rows' => array_map(fn (array $s) => self::summary($s, $names), (array) ($response['body']['data'] ?? []))];
+        })['rows'] ?? null;
     }
 
     private function figures(Client $client): array
@@ -68,7 +70,10 @@ class Stats
 
         $lists = [];
         foreach ($client->lists(fresh: true) as $list) {
-            $one = $client->request('GET', 'lists/'.rawurlencode($list['id']));
+            // GET /lists carries the counts; a LorePort from before that is asked list by list.
+            $one = is_array($list['counts'] ?? null)
+                ? ['status' => 200, 'body' => ['data' => ['counts' => $list['counts']]]]
+                : $client->request('GET', 'lists/'.rawurlencode($list['id']));
             $lists[] = [
                 'id' => $list['id'],
                 'name' => (string) ($list['name'] ?? ''),

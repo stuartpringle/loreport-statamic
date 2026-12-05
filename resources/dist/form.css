@@ -290,7 +290,7 @@
 }
 
 /* Opt-in checkboxes (signup forms, comment form, Statamic forms). */
-:where(.comment-form-loreport label, .loreport-optin) {
+:where(.loreport-optin) {
 	cursor: pointer;
 	display: flex;
 	align-items: flex-start;
@@ -298,7 +298,7 @@
 	line-height: 1.45;
 }
 
-:where(.comment-form-loreport input[type="checkbox"], .loreport-optin input[type="checkbox"]) {
+:where(.loreport-optin input[type="checkbox"]) {
 	flex: 0 0 auto;
 	width: 1.15em;
 	height: 1.15em;

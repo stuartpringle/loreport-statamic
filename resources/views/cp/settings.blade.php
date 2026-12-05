@@ -81,6 +81,12 @@
             </ui-card-panel>
         @endif
 
+        @if ($proxyWarning)
+            <ui-alert variant="warning" heading="{{ __('Readers\' addresses can\'t be seen') }}">
+                <p class="mt-1">{{ __('This site is behind a proxy that Laravel doesn\'t trust, so every reader seems to come from the proxy\'s address. Signup limits then apply to all readers together, and consent records hold the proxy\'s address. Trust the proxy in bootstrap/app.php, for example ->withMiddleware(fn ($middleware) => $middleware->trustProxies(at: \'*\')) if only the proxy can reach the site.') }}</p>
+            </ui-alert>
+        @endif
+
         @if ($waiting > 0)
             <ui-alert variant="warning" heading="{{ trans_choice(':count signup is waiting to be sent|:count signups are waiting to be sent', $waiting, ['count' => $waiting]) }}">
                 <p class="mt-1">{{ __('LorePort couldn\'t be reached when they came in. They\'re retried automatically for up to a week (run the scheduler, or they go out with the next signup).') }}</p>

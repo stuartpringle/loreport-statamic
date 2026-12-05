@@ -29,6 +29,13 @@ return [
     'signups_per_ip' => 5,
 
     /*
+    | Signups from the whole site in an hour (signup forms and Statamic forms
+    | together), so a bot with many addresses can't make LorePort email
+    | strangers in your name.
+    */
+    'signups_per_hour' => 100,
+
+    /*
     | How long a signup that couldn't reach LorePort is kept and retried.
     */
     'retry_days' => 7,

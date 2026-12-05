@@ -45,7 +45,9 @@ class FormsAndFieldtypeTest extends TestCase
             && $request['email'] === 'reader@example.com'
             && $request['name'] === 'Sam'
             && $request['list_id'] === 'list_arc'
-            && $request['source'] === 'statamic:form:contact');
+            && $request['source'] === 'statamic:form:contact'
+            // The consent record is the wording of the box they ticked.
+            && str_contains((string) $request['consent_text'], 'Email me news about new books'));
     }
 
     public function test_a_form_can_tag_the_people_it_signs_up(): void

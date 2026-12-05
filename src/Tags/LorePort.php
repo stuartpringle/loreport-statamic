@@ -51,18 +51,23 @@ class LorePort extends Tags
         if ($this->isPair) {
             $list = $client->findList($listId);
             $token = FormToken::make($listId, null, $this->tags());
+            $renderer = app(FormRenderer::class);
+            $id = $renderer->nextId();
+            $status = FormRenderer::statusFor($id);
 
             return $this->parse([
                 'action' => FormRenderer::actionUrl('signup'),
                 'token' => $token,
                 'email_field' => 'loreport_email',
                 'name_field' => 'loreport_name',
-                'consent' => \LorePort\Statamic\Signups\Signups::consentText($list),
+                'id' => $id,
+                'consent' => \LorePort\Statamic\Signups\Signups::consentText($list, \Statamic\Facades\Site::current()?->name()),
                 'consent_field' => 'loreport_consent',
                 'list_name' => (string) ($list['name'] ?? ''),
-                'status' => in_array(request()->query('loreport_status'), ['pending', 'subscribed', 'already', 'queued', 'refused', 'invalid', 'consent', 'limited', 'error'], true) ? request()->query('loreport_status') : '',
-                'message' => request()->query('loreport_status') ? \LorePort\Statamic\Signups\Signups::message((string) request()->query('loreport_status')) : '',
-                'fields' => '<input type="hidden" name="loreport_token" value="'.e($token).'">'
+                'status' => $status,
+                'message' => $status !== '' ? \LorePort\Statamic\Signups\Signups::message($status) : '',
+                'fields' => '<input type="hidden" name="loreport_form" value="'.e($id).'">'
+                    .'<input type="hidden" name="loreport_token" value="'.e($token).'">'
                     .'<input type="hidden" name="loreport_source" value="'.e($this->source()).'">'
                     .'<input type="hidden" name="loreport_site" value="'.e(self::site()).'">'
                     .'<div style="position:absolute;left:-9999px" aria-hidden="true"><input type="text" name="loreport_website" tabindex="-1" autocomplete="off"></div>',
@@ -189,7 +194,7 @@ class LorePort extends Tags
         }
 
         return '<p class="loreport-signup__setup" style="padding:.75em 1em;border:1px dashed currentColor;border-radius:8px;opacity:.8">'
-            .e(__('LorePort signup form: add LOREPORT_API_KEY to .env and choose a default list in the control panel (Addons → LorePort → Settings), or give the tag a list. Only people who can change the settings see this.'))
+            .e(__('LorePort signup form: connect LorePort (LorePort → Settings → Connect in the control panel, or LOREPORT_API_KEY in .env) and choose a default list, or give the tag a list. Only people who can change the settings see this.'))
             .'</p>';
     }
 }

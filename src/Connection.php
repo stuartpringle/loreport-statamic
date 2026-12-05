@@ -18,15 +18,22 @@ class Connection
         return storage_path('app/loreport/connection');
     }
 
+    /** The stored key, read and decrypted once per request. */
+    private static ?string $stored = null;
+
     public static function storedKey(): string
     {
-        if (! is_file(self::path())) {
-            return '';
+        if (self::$stored !== null) {
+            return self::$stored;
         }
+        if (! is_file(self::path())) {
+            return self::$stored = '';
+        }
+
         try {
-            return trim(Crypt::decryptString((string) file_get_contents(self::path())));
+            return self::$stored = trim(Crypt::decryptString((string) file_get_contents(self::path())));
         } catch (DecryptException) {
-            return ''; // The app key changed: connect again.
+            return self::$stored = ''; // The app key changed: connect again.
         }
     }
 
@@ -37,11 +44,13 @@ class Connection
         }
         file_put_contents(self::path(), Crypt::encryptString(trim($key)));
         @chmod(self::path(), 0660);
+        self::$stored = null;
     }
 
     public static function forget(): void
     {
         @unlink(self::path());
+        self::$stored = null;
     }
 
     /** "env", "stored" or null. */

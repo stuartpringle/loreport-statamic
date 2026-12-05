@@ -20,6 +20,17 @@ use Statamic\Http\Controllers\CP\CpController;
  */
 class SettingsController extends CpController
 {
+    /**
+     * A proxy forwards visitors' addresses but Laravel doesn't trust it, so
+     * every reader seems to come from the proxy: one bot would use up every
+     * visitor's signup limit, and consent records would hold the proxy's address.
+     */
+    private static function behindUntrustedProxy(\Illuminate\Http\Request $request): bool
+    {
+        return $request->headers->has('X-Forwarded-For')
+            && filter_var((string) $request->ip(), FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false;
+    }
+
     public function index(Client $client, RetryQueue $queue)
     {
         abort_unless(User::current()?->can('view loreport'), 403);
@@ -42,6 +53,7 @@ class SettingsController extends CpController
             'defaultList' => Settings::defaultList(),
             'source' => Connection::source(),
             'canConnect' => $this->canConnect(),
+            'proxyWarning' => self::behindUntrustedProxy(request()),
         ]);
     }
 
@@ -90,7 +102,9 @@ class SettingsController extends CpController
             $settings = $addon->settings();
             $values = $settings->raw();
             unset($values['default_list']);
+            // List IDs belong to the account: forget every choice of list, so forms don't post to another account's.
             $values['forms'] = array_map(fn ($row) => is_array($row) ? ['list' => null] + $row : $row, (array) ($values['forms'] ?? []));
+            $values['site_lists'] = array_map(fn ($row) => is_array($row) ? ['list' => null] + $row : $row, (array) ($values['site_lists'] ?? []));
             $settings->set($values)->save();
         }
         $this->forgetFigures();

@@ -127,6 +127,31 @@ class ControlPanelTest extends TestCase
             ->assertSee('<code v-pre>{{ loreport:popup }}</code>', false);
     }
 
+    public function test_counts_come_with_the_lists_in_one_request(): void
+    {
+        Http::fake([
+            'loreport.test/api/v1/me' => Http::response(['data' => ['account' => ['name' => 'Ada'], 'key' => ['abilities' => ['lists:read', 'signups:write']]]]),
+            'loreport.test/api/v1/lists' => Http::response(['data' => array_map(fn ($list) => $list + ['counts' => ['subscribed' => 345, 'pending' => 0, 'unsubscribed' => 0]], $this->lists)]),
+        ]);
+        $this->author();
+
+        $this->get(cp_route('loreport.index'))->assertOk()->assertSee('345');
+        $this->assertCount(0, Http::recorded(fn ($request) => str_contains($request->url(), '/lists/')), 'No request per list.');
+    }
+
+    public function test_it_warns_when_a_proxy_hides_readers_addresses(): void
+    {
+        Http::fake([
+            'loreport.test/api/v1/me' => Http::response(['data' => ['account' => ['name' => 'Ada'], 'key' => ['abilities' => ['lists:read', 'signups:write']]]]),
+            'loreport.test/api/v1/lists*' => Http::response(['data' => []]),
+        ]);
+        $this->author();
+
+        $this->get(cp_route('loreport.index'))->assertOk()->assertDontSee('can\'t be seen', false);
+        $this->withServerVariables(['REMOTE_ADDR' => '10.0.0.5'])->withHeader('X-Forwarded-For', '203.0.113.7')
+            ->get(cp_route('loreport.index'))->assertOk()->assertSee('trustProxies');
+    }
+
     public function test_without_a_key_it_says_how_to_connect(): void
     {
         config(['loreport.api_key' => null]);
@@ -170,7 +195,7 @@ class ControlPanelTest extends TestCase
     {
         config(['loreport.api_key' => null]);
         Connection::store('lp_'.str_repeat('b', 40));
-        $this->settings(['default_list' => 'list_fantasy', 'popup_title' => 'Hi', 'forms' => [['form' => ['contact'], 'list' => 'list_arc', 'consent_field' => 'subscribe']]]);
+        $this->settings(['default_list' => 'list_fantasy', 'popup_title' => 'Hi', 'forms' => [['form' => ['contact'], 'list' => 'list_arc', 'consent_field' => 'subscribe']], 'site_lists' => [['site' => 'default', 'list' => 'list_arc']]]);
         app(\LorePort\Statamic\Signups\RetryQueue::class)->push(['email' => 'waiting@example.com', 'list_id' => 'list_arc']);
         Http::fake(['loreport.test/api/v1/me' => Http::response(['data' => ['revoked' => true]])]);
         $this->author();
@@ -182,6 +207,7 @@ class ControlPanelTest extends TestCase
         $this->assertNull(Connection::source());
         $this->assertSame(0, app(\LorePort\Statamic\Signups\RetryQueue::class)->count());
         $this->assertSame('', \LorePort\Statamic\Settings::defaultList());
+        $this->assertEmpty(\LorePort\Statamic\Settings::get('site_lists')[0]['list'], 'Each site\'s list is forgotten too.');
         $this->assertSame([], \LorePort\Statamic\Settings::forms(), 'The form mapping keeps its other settings but has no list.');
         $this->assertSame('Hi', \LorePort\Statamic\Settings::get('popup_title'));
     }

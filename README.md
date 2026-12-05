@@ -87,7 +87,7 @@ As a tag pair, `loreport:form` gives your markup what it needs:
 
 ```antlers
 {{ loreport:form list="LIST_ID" }}
-    <form method="post" action="{{ action }}">
+    <form method="post" action="{{ action }}" id="{{ id }}">
         {{ fields }}
         <label>Email <input type="email" name="{{ email_field }}" required></label>
         <label>Name <input type="text" name="{{ name_field }}"></label>
@@ -98,7 +98,7 @@ As a tag pair, `loreport:form` gives your markup what it needs:
 {{ /loreport:form }}
 ```
 
-`{{ fields }}` holds the hidden fields (the signed token and the spam trap): keep it inside the form. The consent checkbox is required: signups without it ticked are refused.
+`{{ fields }}` holds the hidden fields (the signed token and the spam trap): keep it inside the form. `{{ id }}` is the form's ID on the page: put it on the form, so a reader without JavaScript comes back to it, and `{{ message }}` only shows in the form that was sent. The consent checkbox is required: signups without it ticked are refused.
 
 ## Forms in your content (Bard and Replicator)
 
@@ -214,12 +214,16 @@ Signup forms use a hidden honeypot field, a signed token that also spots bots po
 
 ## When LorePort can't be reached
 
-The reader is thanked and the signup is kept in `storage/app/loreport/signup-queue.json`, then retried with growing waits for up to a week:
+The reader is thanked and the signup is kept in `storage/app/loreport/signup-queue.json` (encrypted with the app key), then retried with growing waits for up to a week. Signups older than that are dropped whenever the file is read, even without the scheduler. If the queue is full (1,000), new signups are turned away rather than earlier ones dropped. A signup for a list that no longer exists isn't retried. They're sent:
 
 - by the scheduler every five minutes (`php artisan schedule:run` in cron), or by hand with `php please loreport:retry`;
 - and, on sites without the scheduler, whenever the next signup goes through.
 
 The control panel page shows how many are waiting.
+
+Pages with forms never wait on LorePort: the lists are kept in the cache and refreshed after the page has been sent, and a failed refresh isn't tried again for five minutes.
+
+**Behind a proxy or CDN,** make sure Laravel trusts it (`trustProxies` in `bootstrap/app.php`): otherwise every reader seems to come from the proxy, the per-visitor limit applies to everyone together, and consent records hold the proxy's address. The Settings page warns when it sees this.
 
 ## Privacy
 
@@ -241,13 +245,14 @@ php artisan vendor:publish --tag=loreport-config
 | `LOREPORT_API_URL` | LorePort's address. Change it only to test against a development copy. |
 | `timeout` | Seconds to wait for LorePort (8). |
 | `signups_per_ip` | Signups per IP address in ten minutes (5). |
+| `signups_per_hour` | Signups from the whole site in an hour, forms and Statamic forms together (100), so a bot with many addresses can't make LorePort email strangers in your name. The same address isn't sent twice in ten minutes, and a form shown more than 30 days ago asks the reader to reload the page. |
 | `retry_days` | How long waiting signups are retried (7). |
 
 ## The control panel
 
 The control panel's nav has a **LorePort** section:
 
-- **Dashboard, Newsletters** (with Surveys & polls, Sections & layouts and Link clicks), **Subscribers** (with Lists and Signup links) and **Books:** LorePort's own pages, shown in a frame. The section comes from LorePort itself (`GET /embed-menu`, cached for a day), so new LorePort pages appear without an addon update; until the site is connected, or if LorePort can't be reached, the addon shows these pages. LorePort's own settings (pen names, sending, plan and billing, API keys) open LorePort in a new tab. For these pages, the API key needs the **"Show your Dashboard, Newsletters, Subscribers and Books inside your website"** permission, and in LorePort (Settings → API and webhooks) the key's **website** must be this site's address: only that site can show the pages. Each time a page opens, the addon asks LorePort for a one-use sign-in link; in the frame you act as the person who created the key. If the frame's session ends (after a long idle spell), it signs in again by itself and reopens the same page.
+- **Dashboard, Newsletters** (with Surveys & polls, Sections & layouts and Link clicks), **Subscribers** (with Lists and Signup links) and **Books:** LorePort's own pages, shown in a frame. The section comes from LorePort itself (`GET /embed-menu`, cached for a day), so new LorePort pages appear without an addon update; until the site is connected, or if LorePort can't be reached, the addon shows these pages. LorePort's own settings (pen names, sending, plan and billing, API keys) stay in LorePort: use **Open LorePort** on the addon's Settings page. For these pages, the API key needs the **"Show your Dashboard, Newsletters, Subscribers and Books inside your website"** permission, and in LorePort (Settings → API and webhooks) the key's **website** must be this site's address: only that site can show the pages. Each time a page opens, the addon asks LorePort for a one-use sign-in link; in the frame you act as the person who created the key. If the frame's session ends (after a long idle spell), it signs in again by itself and reopens the same page.
 - **Settings:** whether the connection works, how to add forms and the popup, and your list IDs.
 
 ![LorePort's Subscribers page inside the control panel](docs/screenshots/cp-subscribers.png)

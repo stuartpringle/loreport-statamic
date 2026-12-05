@@ -162,6 +162,20 @@ class SignupFormTest extends TestCase
         $this->assertStringContainsString('Almost done', $html);
     }
 
+    public function test_with_custom_markup_the_answer_shows_only_in_the_form_that_was_sent(): void
+    {
+        $this->fakeLorePort();
+        $this->app['request']->query->set('loreport_form', 'loreport-signup-2');
+        $this->app['request']->query->set('loreport_status', 'pending');
+
+        $pair = '{{ loreport:form list="list_fantasy" }}<form id="{{ id }}">{{ fields }}[{{ message }}]</form>{{ /loreport:form }}';
+        $html = $this->antlers($pair.$pair);
+
+        $this->assertStringContainsString('<form id="loreport-signup-1"><input type="hidden" name="loreport_form" value="loreport-signup-1">', $html);
+        $this->assertSame(1, substr_count($html, 'Almost done'), 'Only the second form, the one that was sent.');
+        $this->assertMatchesRegularExpression('/id="loreport-signup-2">.*\[Almost done/s', $html);
+    }
+
     public function test_bots_get_a_thank_you_and_nothing_is_sent(): void
     {
         $this->fakeLorePort();
@@ -181,7 +195,7 @@ class SignupFormTest extends TestCase
         [$payload, $signature] = explode('.', $token);
         $swapped = rtrim(strtr(base64_encode('list_arc|'.(now()->getTimestamp() - 10)), '+/', '-_'), '=').'.'.$signature;
 
-        $this->signup(['loreport_token' => $swapped])->assertStatus(400)->assertJson(['status' => 'error']);
+        $this->signup(['loreport_token' => $swapped])->assertStatus(400)->assertJson(['status' => 'expired']);
         $this->signup(['loreport_token' => 'nonsense'])->assertStatus(400);
 
         Http::assertNotSent(fn (Request $request) => str_ends_with($request->url(), '/signups'));
@@ -246,6 +260,91 @@ class SignupFormTest extends TestCase
         $this->travel(8)->days();
         $this->artisan('loreport:retry')->expectsOutputToContain('given up 1')->assertSuccessful();
         $this->assertSame(0, app(RetryQueue::class)->count());
+    }
+
+    public function test_a_form_shown_over_a_month_ago_asks_for_a_reload(): void
+    {
+        $this->fakeLorePort();
+
+        $this->signup(['loreport_token' => FormToken::make('list_fantasy', now()->subDays(29)->getTimestamp())])->assertOk();
+        $this->signup(['loreport_email' => 'b@example.com', 'loreport_token' => FormToken::make('list_fantasy', now()->subDays(31)->getTimestamp())])
+            ->assertStatus(400)->assertJson(['status' => 'expired']);
+        Http::assertSentCount(2); // the lists, and one signup
+    }
+
+    public function test_the_whole_site_has_a_limit_an_hour(): void
+    {
+        $this->fakeLorePort();
+        config(['loreport.signups_per_ip' => 100, 'loreport.signups_per_hour' => 2]);
+
+        foreach (['198.51.100.1', '198.51.100.2'] as $i => $ip) {
+            $this->withServerVariables(['REMOTE_ADDR' => $ip])->signup(['loreport_email' => "r{$i}@example.com"])->assertOk();
+        }
+        $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.3'])->signup(['loreport_email' => 'r3@example.com'])
+            ->assertStatus(400)->assertJson(['status' => 'limited']);
+
+        $this->travel(61)->minutes();
+        $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.3'])->signup(['loreport_email' => 'r3@example.com'])->assertOk();
+    }
+
+    public function test_the_same_address_again_isnt_sent_twice(): void
+    {
+        $this->fakeLorePort(['outcome' => 'subscribed']);
+
+        $this->signup()->assertJson(['status' => 'subscribed']);
+        $this->signup(['loreport_email' => 'Reader@Example.com'])->assertJson(['status' => 'subscribed']);
+
+        $this->assertCount(1, Http::recorded(fn (Request $request) => str_ends_with($request->url(), '/signups')));
+    }
+
+    public function test_waiting_signups_are_encrypted_and_dropped_after_a_week_without_the_scheduler(): void
+    {
+        $this->fakeLorePort(503);
+        $this->signup()->assertJson(['status' => 'queued']);
+        $queue = app(RetryQueue::class);
+
+        $this->assertStringNotContainsString('reader@example.com', (string) file_get_contents($queue->path()));
+        $this->assertSame('reader@example.com', $queue->all()[0]['signup']['email']);
+
+        $this->travel(8)->days();
+        $this->assertSame(0, $queue->count(), 'Gone when read, whether or not loreport:retry ran.');
+    }
+
+    public function test_a_full_queue_turns_new_signups_away_rather_than_dropping_earlier_ones(): void
+    {
+        $queue = new RetryQueue(storage_path('framework/testing/full-queue.json'));
+        @unlink($queue->path());
+        $first = new \ReflectionClassConstant(RetryQueue::class, 'LIMIT');
+        for ($i = 0; $i < $first->getValue(); $i++) {
+            $queue->push(['email' => "r{$i}@example.com", 'list_id' => 'list_fantasy']);
+        }
+
+        $this->assertFalse($queue->push(['email' => 'late@example.com', 'list_id' => 'list_fantasy']));
+        $this->assertSame('r0@example.com', $queue->all()[0]['signup']['email']);
+        @unlink($queue->path());
+    }
+
+    public function test_a_signup_for_a_deleted_list_isnt_retried(): void
+    {
+        $this->fakeLorePort(503);
+        $this->signup()->assertJson(['status' => 'queued']);
+
+        $this->travel(6)->minutes();
+        $this->fakeLorePort(404);
+        $this->artisan('loreport:retry')->assertSuccessful();
+        $this->assertSame(0, app(RetryQueue::class)->count());
+    }
+
+    public function test_when_lorePort_is_down_pages_dont_keep_asking_for_the_lists(): void
+    {
+        Http::fake(['loreport.test/api/v1/lists' => Http::response(['error' => ['message' => 'Down']], 503)]);
+        $this->settings(['default_list' => 'list_fantasy']);
+
+        $this->antlers('{{ loreport:form }}');
+        $this->antlers('{{ loreport:form }}');
+        $this->antlers('{{ loreport:form }}');
+
+        $this->assertCount(1, Http::recorded(fn (Request $request) => str_ends_with($request->url(), '/lists')));
     }
 
     public function test_the_stylesheet_and_script_are_served(): void

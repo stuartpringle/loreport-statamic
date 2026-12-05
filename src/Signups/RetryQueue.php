@@ -2,18 +2,24 @@
 
 namespace LorePort\Statamic\Signups;
 
+use Illuminate\Contracts\Encryption\DecryptException;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Log;
 
 /**
- * Signups that couldn't reach LorePort, kept in a small JSON file under
- * storage/ (not the cache, which deploys often clear) and retried with
- * growing waits for up to a week. The reader's email and IP address are
- * kept only that long.
+ * Signups that couldn't reach LorePort, kept in a small file under storage/
+ * (not the cache, which deploys often clear), encrypted with the app key,
+ * and retried with growing waits for up to a week. The reader's email and IP
+ * address are kept only that long: older signups are dropped whenever the
+ * file is read or written, whether or not the scheduler runs.
  */
 class RetryQueue
 {
-    /** Signups kept waiting at most; the oldest go first. */
+    /** Signups kept waiting at most; when full, new ones are turned away (so a flood can't push out earlier readers). */
     public const LIMIT = 1000;
+
+    /** Marks an encrypted file (files written before 0.3.0 are plain JSON). */
+    private const ENCRYPTED = 'enc:';
 
     public function __construct(private ?string $path = null)
     {
@@ -31,9 +37,7 @@ class RetryQueue
             return [];
         }
 
-        $items = json_decode((string) file_get_contents($this->path()), true);
-
-        return is_array($items) ? array_values(array_filter($items, 'is_array')) : [];
+        return $this->current(self::decode((string) file_get_contents($this->path())));
     }
 
     public function count(): int
@@ -41,16 +45,24 @@ class RetryQueue
         return count($this->all());
     }
 
-    public function push(array $signup): void
+    /** Adds a signup; false when the queue is full. */
+    public function push(array $signup): bool
     {
-        $this->locked(function (array $items) use ($signup) {
+        $added = false;
+        $this->locked(function (array $items) use ($signup, &$added) {
+            $items = $this->current($items);
             if (count($items) >= self::LIMIT) {
-                array_shift($items);
+                Log::warning('[LorePort] The signup retry queue is full: a signup was turned away.');
+
+                return $items;
             }
             $items[] = ['signup' => $signup, 'attempts' => 1, 'first_at' => now()->getTimestamp(), 'next_at' => now()->getTimestamp() + 300];
+            $added = true;
 
             return $items;
         });
+
+        return $added;
     }
 
     /**
@@ -121,16 +133,40 @@ class RetryQueue
 
         try {
             flock($handle, LOCK_EX);
-            $items = json_decode((string) stream_get_contents($handle), true);
-            $items = $change(is_array($items) ? array_values($items) : []);
-
+            $before = self::decode((string) stream_get_contents($handle));
+            $items = $change(array_values(array_filter($before, 'is_array')));
             ftruncate($handle, 0);
             rewind($handle);
-            fwrite($handle, json_encode(array_values($items), JSON_UNESCAPED_SLASHES));
+            fwrite($handle, self::ENCRYPTED.Crypt::encryptString(json_encode(array_values($items), JSON_UNESCAPED_SLASHES)));
             fflush($handle);
+            @chmod($this->path(), 0660);
         } finally {
             flock($handle, LOCK_UN);
             fclose($handle);
         }
+    }
+
+    /** The signups still within their week. */
+    private function current(array $items): array
+    {
+        $maxAge = (int) config('loreport.retry_days', 7) * 86400;
+
+        return array_values(array_filter($items, fn ($item) => is_array($item) && now()->getTimestamp() - (int) ($item['first_at'] ?? 0) <= $maxAge));
+    }
+
+    private static function decode(string $contents): array
+    {
+        if (str_starts_with($contents, self::ENCRYPTED)) {
+            try {
+                $contents = Crypt::decryptString(substr($contents, strlen(self::ENCRYPTED)));
+            } catch (DecryptException) {
+                Log::warning('[LorePort] The signup retry queue couldn\'t be read (the app key changed), so it was emptied.');
+
+                return [];
+            }
+        }
+        $items = json_decode($contents, true);
+
+        return is_array($items) ? array_values($items) : [];
     }
 }

@@ -19,5 +19,6 @@
     "you@example.com": "vous@exemple.com",
     "You're already subscribed. Thank you!": "Vous êtes déjà abonné. Merci!",
     "You're subscribed. Thank you!": "Vous êtes abonné. Merci!",
-    "Your name": "Votre nom"
+    "Your name": "Votre nom",
+    "This form is out of date. Please reload the page and try again.": "Ce formulaire n’est plus à jour. Veuillez recharger la page et réessayer."
 }

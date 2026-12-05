@@ -79,4 +79,15 @@ class PopupAndWidgetTest extends TestCase
         $this->assertStringContainsString('Fantasy readers', $html);
         $this->assertStringContainsString('Awaiting confirmation', $html);
     }
+
+    public function test_the_widget_remembers_that_the_key_cant_read_subscribers(): void
+    {
+        Http::fake(['loreport.test/api/v1/subscribers*' => Http::response(['error' => ['message' => 'Forbidden']], 403)]);
+
+        $stats = app(\LorePort\Statamic\Stats::class);
+        $this->assertNull($stats->recentSubscribers());
+        $this->assertNull($stats->recentSubscribers());
+
+        $this->assertCount(1, Http::recorded(fn ($request) => str_contains($request->url(), '/subscribers')), 'Asked once, not on every dashboard view.');
+    }
 }

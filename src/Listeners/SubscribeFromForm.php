@@ -4,7 +4,9 @@ namespace LorePort\Statamic\Listeners;
 
 use Illuminate\Support\Facades\Cache;
 use LorePort\Statamic\Client;
+use Illuminate\Support\Facades\Log;
 use LorePort\Statamic\Settings;
+use LorePort\Statamic\Signups\Limits;
 use LorePort\Statamic\Signups\Signups;
 use LorePort\Statamic\Signups\Tags;
 use Statamic\Events\SubmissionCreated;
@@ -40,19 +42,63 @@ class SubscribeFromForm
         }
 
         $request = request();
-        $list = $this->client->findList($setup['list']);
+        $email = (string) self::text($data->get($setup['email_field']));
+        // The same limits as the signup form: a form with an opt-in box is just as open to bots.
+        if (Limits::sentRecently($email, $setup['list']) !== null) {
+            return;
+        }
+        if (Limits::tooMany($request?->ip())) {
+            Log::warning('[LorePort] A signup from the form "'.$form->handle().'" wasn\'t sent: too many signups from this site or visitor just now.');
 
-        $this->signups->submit([
-            'email' => self::text($data->get($setup['email_field'])),
+            return;
+        }
+        $consentField = $form->blueprint()?->field($setup['consent_field']);
+        $status = $this->signups->submit([
+            'email' => $email,
             // "first_name, last_name" joins several fields.
             'name' => self::text(collect(preg_split('/[\s,]+/', $setup['name_field'], -1, PREG_SPLIT_NO_EMPTY))->map(fn ($field) => self::text($data->get($field)))->filter()->implode(' ')),
             'list_id' => $setup['list'],
             'ip' => $request?->ip(),
             'user_agent' => $request?->userAgent(),
             'source' => 'statamic:form:'.$form->handle(),
-            'consent_text' => $list['consent_text'] ?? null,
+            // What the reader agreed to: the wording of the box they ticked.
+            'consent_text' => self::consentWording($consentField, $data->get($setup['consent_field']))
+                ?? ($this->client->findList($setup['list'])['consent_text'] ?? null),
             'tags' => Tags::clean($setup['tags'], Settings::siteTags()),
         ]);
+        if (in_array($status, Signups::GOOD, true)) {
+            Limits::rememberSent($email, $setup['list'], $status);
+        }
+    }
+
+    /**
+     * The consent field's wording as the reader saw it: its label, a toggle's
+     * inline label, and for checkboxes the labels of the options they ticked.
+     *
+     * @param  \Statamic\Fields\Field|null  $field
+     */
+    private static function consentWording($field, mixed $value): ?string
+    {
+        if ($field === null) {
+            return null;
+        }
+        $parts = [trim(strip_tags((string) $field->display()))];
+        $parts[] = trim(strip_tags((string) $field->get('inline_label', '')));
+        $options = $field->get('options');
+        if (is_array($options) && is_array($value)) {
+            $labels = [];
+            foreach ($options as $key => $option) {
+                // Options are "value: label" pairs, or (newer blueprints) a list of {key, value}.
+                [$optionKey, $label] = is_array($option) ? [$option['key'] ?? null, $option['value'] ?? null] : [$key, $option];
+                if (in_array((string) $optionKey, array_map('strval', $value), true)) {
+                    $labels[] = trim(strip_tags((string) ($label ?? $optionKey)));
+                }
+            }
+            $parts[] = implode('; ', $labels);
+        }
+        $parts = array_values(array_unique(array_filter($parts, fn ($part) => $part !== '')));
+
+        return $parts === [] ? null : mb_substr(implode(': ', $parts), 0, 1000);
     }
 
     /** A checkbox, toggle or "yes" answer. Checkboxes come as a list of the ticked options. */

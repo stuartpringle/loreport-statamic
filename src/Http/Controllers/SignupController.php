@@ -6,10 +6,11 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
-use Illuminate\Support\Facades\RateLimiter;
+
 use LorePort\Statamic\Client;
 use LorePort\Statamic\Settings;
 use LorePort\Statamic\Signups\FormToken;
+use LorePort\Statamic\Signups\Limits;
 use LorePort\Statamic\Signups\Signups;
 use LorePort\Statamic\Signups\Tags;
 use Symfony\Component\HttpFoundation\Response;
@@ -35,15 +36,18 @@ class SignupController extends Controller
         $name = trim((string) $request->input('loreport_name', ''));
 
         if ($token === null) {
-            $status = 'error';
+            $status = 'expired';
         } elseif ((string) $request->input('loreport_website', '') !== '' || now()->getTimestamp() - $token['shown_at'] < FormToken::MIN_SECONDS) {
             $status = 'subscribed'; // A bot: pretend it worked, send nothing.
         } elseif (! filter_var($email, FILTER_VALIDATE_EMAIL)) {
             $status = 'invalid';
         } elseif (! $request->boolean('loreport_consent')) {
             $status = 'consent';
-        } elseif ($this->tooMany($request)) {
+        } elseif (Limits::tooMany($request->ip())) {
             $status = 'limited';
+        } elseif (($before = Limits::sentRecently($email, $token['list_id'])) !== null) {
+            // The same address again: LorePort has it already, so don't send (or email) twice; same answer as before.
+            $status = $before;
         } else {
             $page = preg_replace('/[^A-Za-z0-9\/_.:-]/', '', (string) $request->input('loreport_source', ''));
             $status = $signups->submit([
@@ -53,9 +57,12 @@ class SignupController extends Controller
                 'ip' => $request->ip(),
                 'user_agent' => (string) $request->userAgent(),
                 'source' => 'statamic:form'.($page !== '' ? ':'.$page : ''),
-                'consent_text' => Signups::consentText($client->findList($token['list_id'])),
+                'consent_text' => Signups::consentText($client->findList($token['list_id']), $site?->name()),
                 'tags' => Tags::clean($token['tags'], Settings::siteTags()),
             ]);
+            if (in_array($status, Signups::GOOD, true)) {
+                Limits::rememberSent($email, $token['list_id'], $status);
+            }
         }
 
         if ($request->expectsJson()) {
@@ -80,17 +87,7 @@ class SignupController extends Controller
         ]);
     }
 
-    /** At most a few signups per IP address in ten minutes. */
-    private function tooMany(Request $request): bool
-    {
-        $key = 'loreport-signup:'.sha1((string) $request->ip());
-        if (RateLimiter::tooManyAttempts($key, (int) config('loreport.signups_per_ip', 5))) {
-            return true;
-        }
-        RateLimiter::hit($key, 600);
 
-        return false;
-    }
 
     /** Back to the page the form was on (on this site only), showing the answer. */
     private function back(Request $request, string $status): string

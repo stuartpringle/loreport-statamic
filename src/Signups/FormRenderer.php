@@ -22,12 +22,10 @@ class FormRenderer
     public function render(array $options): string
     {
         $listId = (string) $options['list'];
-        $this->count++;
-        $id = 'loreport-signup-'.$this->count;
+        $id = $this->nextId();
         $list = $this->client->findList($listId);
 
-        $status = request()->query('loreport_form') === $id ? (string) request()->query('loreport_status', '') : '';
-        $status = in_array($status, ['pending', 'subscribed', 'already', 'queued', 'refused', 'invalid', 'consent', 'limited', 'error'], true) ? $status : '';
+        $status = self::statusFor($id);
 
         return view('loreport::form', [
             'id' => $id,
@@ -42,12 +40,12 @@ class FormRenderer
             'layout' => ($options['layout'] ?? '') === 'inline' ? 'inline' : 'stacked',
             'style' => ($options['style'] ?? '') === 'plain' ? 'plain' : 'card',
             'class' => trim(preg_replace('/[^A-Za-z0-9_ -]/', '', (string) ($options['class'] ?? ''))),
-            'consent' => Signups::consentText($list),
+            'consent' => Signups::consentText($list, \Statamic\Facades\Site::current()?->name()),
             'status' => $status,
             // The stylesheet and script once per page, with the first form.
             'assets' => $this->count === 1 && ($options['assets'] ?? true),
-            'cssUrl' => self::actionUrl('form.css').'?v='.Client::VERSION,
-            'jsUrl' => self::actionUrl('form.js').'?v='.Client::VERSION,
+            'cssUrl' => self::actionUrl('form.css').'?v='.Client::assetVersion('form.css'),
+            'jsUrl' => self::actionUrl('form.js').'?v='.Client::assetVersion('form.js'),
         ])->render();
     }
 
@@ -65,6 +63,22 @@ class FormRenderer
             'label' => trim((string) ($options['title'] ?? '')) ?: __('Newsletter signup'),
             'form' => $this->render(['style' => 'plain'] + $options),
         ])->render();
+    }
+
+    /** The next form's ID on this page (built-in forms and tag pairs share the count). */
+    public function nextId(): string
+    {
+        $this->count++;
+
+        return 'loreport-signup-'.$this->count;
+    }
+
+    /** The answer to show in one form after a plain (no JavaScript) post: only in the form that was sent. */
+    public static function statusFor(string $id): string
+    {
+        $status = request()->query('loreport_form') === $id ? (string) request()->query('loreport_status', '') : '';
+
+        return in_array($status, Signups::STATUSES, true) ? $status : '';
     }
 
     /** Addresses under Statamic's action prefix, such as /!/loreport/signup. */

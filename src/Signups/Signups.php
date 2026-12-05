@@ -17,6 +17,9 @@ class Signups
     /** Outcomes the reader sees as a success. */
     public const GOOD = ['pending', 'subscribed', 'already', 'queued'];
 
+    /** Every outcome a form can show. */
+    public const STATUSES = ['pending', 'subscribed', 'already', 'queued', 'refused', 'invalid', 'consent', 'limited', 'expired', 'error'];
+
     public function __construct(
         private Client $client,
         private RetryQueue $queue,
@@ -27,7 +30,8 @@ class Signups
      * Sends one signup.
      *
      * @param  array{email: string, list_id: string, name?: string|null, ip?: string|null, user_agent?: string|null, source?: string|null, consent_text?: string|null, tags?: list<string>}  $signup
-     * @return string pending, subscribed, already, refused, invalid, queued or error
+     * @return string pending, subscribed, already, refused, invalid, queued or error; retry when it
+     *                wasn't queued but is worth trying again
      */
     public function submit(array $signup, bool $queueOnFailure = true): string
     {
@@ -68,13 +72,11 @@ class Signups
 
         // Unreachable, rate-limited, a LorePort error, or a key problem: keep it and try again later.
         Log::warning('[LorePort] Signup will be retried: '.$response['error']);
-        if ($queueOnFailure) {
-            $this->queue->push($signup);
-
-            return 'queued';
+        if (! $queueOnFailure) {
+            return 'retry';
         }
 
-        return 'error';
+        return $this->queue->push($signup) ? 'queued' : 'error';
     }
 
     /**
@@ -93,7 +95,8 @@ class Signups
 
         $running = true;
         try {
-            return $this->queue->retry(fn (array $signup) => $this->submit($signup, false) !== 'error', $limit);
+            // Done with it unless it's worth another try (a deleted list, say, isn't).
+            return $this->queue->retry(fn (array $signup) => $this->submit($signup, false) !== 'retry', $limit);
         } finally {
             $running = false;
         }
@@ -111,16 +114,21 @@ class Signups
             'invalid' => __('Please enter a valid email address.'),
             'consent' => __('Please tick the box to agree to the emails.'),
             'limited' => __('Please wait a few minutes and try again.'),
+            'expired' => __('This form is out of date. Please reload the page and try again.'),
             default => __('Sorry, something went wrong. Please try again later.'),
         };
     }
 
-    /** What the reader ticks to agree: the list's consent statement in LorePort, or a plain one. */
-    public static function consentText(?array $list): string
+    /**
+     * What the reader ticks to agree: the list's consent statement in LorePort,
+     * or a plain one naming the site (the current site's name on a multi-site
+     * install, passed in; the app's name otherwise).
+     */
+    public static function consentText(?array $list, ?string $siteName = null): string
     {
         $text = trim((string) ($list['consent_text'] ?? ''));
 
-        return $text !== '' ? $text : __('Yes, email me news and updates from :site. I can unsubscribe at any time.', ['site' => config('app.name')]);
+        return $text !== '' ? $text : __('Yes, email me news and updates from :site. I can unsubscribe at any time.', ['site' => $siteName ?: config('app.name')]);
     }
 
     /** Trims, limits lengths and drops empty values, as the API expects. */

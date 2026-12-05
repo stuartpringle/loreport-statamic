@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.3.0
+
+- **Spam protection:** a limit for the whole site (`signups_per_hour`, 100), counted together with the per-visitor limit, for signup forms and Statamic forms alike (Statamic forms had none). The same address isn't sent twice in ten minutes. Forms shown more than 30 days ago ask the reader to reload the page.
+- **Pages never wait on LorePort:** the lists are refreshed after the page has been sent, and a failed refresh isn't tried again for five minutes (before, every page with a form asked again while LorePort was down, waiting up to 8 seconds).
+- **The retry queue** is encrypted with the app key, drops signups older than a week whenever it's read (not only when the scheduler runs), turns new signups away when full rather than dropping earlier ones, and no longer retries signups for a deleted list.
+- **Statamic forms record the wording the reader ticked** (the consent field's label and options) as their consent, rather than the list's statement.
+- **Disconnect** also forgets each site's list choice, so forms can't post to the old account's lists.
+- The Settings page warns when a proxy hides readers' addresses, and gets every list's totals in one request (LorePort sends them with the lists).
+- Smaller fixes: the form's CSS and script addresses change whenever the files do; custom-markup forms (the tag pair) get `{{ id }}`, and the answer shows only in the form that was sent; the dashboard widget remembers when the key can't read subscribers instead of asking on every view; the nav's menu waits at most 3 seconds for LorePort; the stored key is decrypted once per request; the plain consent wording names the current site on multi-site installs.
+
+
 ## 0.2.0
 
 - **All of LorePort's everyday pages in the control panel**, in their own **LorePort** section of the nav: Dashboard, Newsletters (with Surveys & polls, Sections & layouts and Link clicks), Subscribers (with Lists and Signup links), Books, and the addon's Settings. The section comes from LorePort (`GET /embed-menu`, cached for a day, refreshed when you connect or disconnect), so new LorePort pages appear without an addon update. Until the site is connected, or if LorePort can't be reached, the addon shows its own copy of the menu.
