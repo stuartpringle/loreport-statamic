@@ -18,6 +18,8 @@ Newsletter signup forms for authors, connected to [LorePort](https://loreport.ca
 
 Signups go to LorePort the same way its own forms do: double opt-in where the list uses it, and a consent record with the reader's IP address, browser and the wording they agreed to. If LorePort can't be reached, signups wait on your site and are retried for up to a week.
 
+Works on every LorePort plan, the free one included: what you can do follows your plan, so free authors get the free things (signup forms, the popup, LorePort's pages in the control panel) and paid authors get the paid ones too. On the free plan, LorePort takes up to 60 requests a minute and 5,000 a day from your site, far more than signups need; if a busy day goes over, signups wait in the retry queue and go out the next day.
+
 Requires Statamic 6 (Laravel 12 or 13) and PHP 8.2 or newer (8.3 with Laravel 13). Works in Antlers and Blade templates. Free; MIT licence.
 
 ## Install

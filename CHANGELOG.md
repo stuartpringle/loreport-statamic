@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.1
+
+- The README now says the addon works on every LorePort plan, the free one included (LorePort changed this on 2026-12-22), with the free plan's request allowance. No code changes.
+
 ## 0.3.0
 
 - **Spam protection:** a limit for the whole site (`signups_per_hour`, 100), counted together with the per-visitor limit, for signup forms and Statamic forms alike (Statamic forms had none). The same address isn't sent twice in ten minutes. Forms shown more than 30 days ago ask the reader to reload the page.
