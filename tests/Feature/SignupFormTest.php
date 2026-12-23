@@ -311,6 +311,29 @@ class SignupFormTest extends TestCase
         $this->signup(['loreport_email' => 'd@readers.test', 'cf-turnstile-response' => 'any'])->assertOk();
     }
 
+    public function test_settings_are_read_on_statamic_versions_that_look_for_the_wrong_file(): void
+    {
+        $this->fakeLorePort();
+        $this->settings(['default_list' => 'list_fantasy', 'popup_title' => 'Join the Signal']);
+
+        // Statamic before 6.34 looked for resources/addons/statamic.yaml and found nothing.
+        $real = app(\Statamic\Contracts\Addons\SettingsRepository::class);
+        $this->app->instance(\Statamic\Contracts\Addons\SettingsRepository::class, new class($real) extends \Statamic\Addons\FileSettingsRepository
+        {
+            public function __construct(private $real) {}
+
+            public function find(string $addon): ?\Statamic\Contracts\Addons\Settings
+            {
+                return null;
+            }
+        });
+
+        $this->assertSame('list_fantasy', \LorePort\Statamic\Settings::defaultList());
+        $this->assertSame('Join the Signal', \LorePort\Statamic\Settings::get('popup_title'));
+        $this->assertSame('fallback', \LorePort\Statamic\Settings::get('not_set', 'fallback'));
+        $this->assertStringContainsString('aria-label="Join the Signal"', $this->antlers('{{ loreport:popup }}'));
+    }
+
     public function test_a_form_on_an_old_cached_page_gets_a_fresh_token(): void
     {
         $this->fakeLorePort();

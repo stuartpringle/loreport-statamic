@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.1
+
+- **Settings work on Statamic 6 before 6.34.** Those versions looked for the addon's settings under its package name (`resources/addons/statamic.yaml`) but saved them under its slug (`loreport.yaml`), so every setting read as empty and forms showed only the setup notice. The addon now reads the saved file itself when Statamic finds nothing.
+- **The popup waits while someone is typing** in another form (a contact form, a search box) instead of opening over it and taking the focus; it tries again a few seconds after they move on. It also checks again that it wasn't closed (in another tab, say) just before opening.
+- **A site's own popup text colour wins:** the built-in `color` rule has zero specificity, and `--loreport-popup-color` sets it.
+
 ## 0.4.0
 
 - **Books:** your books and series from LorePort on your site (D-052 in LorePort's repository), as the WordPress plugin has had since 0.7.0. Turn on "Show my books" in Settings and choose the pen name. The site keeps its own copy and the covers under `storage/app/loreport`, kept up to date by a webhook the addon registers itself, checked every three hours by the scheduler (`loreport:books`), and by Sync now under LorePort → Settings. Tags: `loreport:books`, `loreport:book`, `loreport:featured_book`, `loreport:series`, `loreport:all_series`, `loreport:book_page` (the book's page with praise, a signup form, the sample, the series and mood boards, as set up in LorePort) and `loreport:mood_boards`; each works as a pair for your own markup. Buy buttons count clicks with your site as the source, Statamic's static cache is cleared when the books change, and a `BooksChanged` event lets sites clear anything else. Drafts never show.

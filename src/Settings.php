@@ -16,8 +16,42 @@ class Settings
     public static function get(string $key, mixed $default = null): mixed
     {
         $addon = Addon::get(self::PACKAGE);
+        if (! $addon) {
+            return $default;
+        }
+        $missing = new \stdClass;
+        $value = $addon->setting($key, $missing);
+        if ($value !== $missing) {
+            return $value;
+        }
 
-        return $addon ? $addon->setting($key, $default) : $default;
+        return array_key_exists($key, $file = self::savedFile()) ? $file[$key] : $default;
+    }
+
+    /**
+     * Statamic before 6.34 looked for an addon's settings under its package
+     * name (resources/addons/statamic.yaml) while saving them under its slug
+     * (resources/addons/loreport.yaml), so every setting read as empty. Read
+     * the saved file directly when Statamic found nothing.
+     *
+     * @return array<string, mixed>
+     */
+    private static function savedFile(): array
+    {
+        static $cache = [];
+        $path = resource_path('addons/loreport.yaml');
+        if (! is_file($path)) {
+            return [];
+        }
+        // Keyed by the contents (a small file): a save within the same second keeps its mtime.
+        $contents = (string) file_get_contents($path);
+        $stamp = md5($contents);
+        if (! isset($cache[$stamp])) {
+            $parsed = \Statamic\Facades\YAML::parse($contents);
+            $cache = [$stamp => is_array($parsed) ? $parsed : []];
+        }
+
+        return $cache[$stamp];
     }
 
     /** The current site's own default list (multi-site), or the default list. */

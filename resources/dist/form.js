@@ -193,8 +193,25 @@
 		}
 	}
 
+	// Someone typing in another form (a contact form, a search box): don't take
+	// the focus away from them.
+	function typingElsewhere() {
+		var el = document.activeElement;
+		if ( ! el || el === document.body || ( el.closest && el.closest( 'dialog.loreport-popup' ) ) ) {
+			return false;
+		}
+		return el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test( el.tagName );
+	}
+
 	function openOnItsOwn( dialog ) {
-		if ( ! document.querySelector( 'dialog[open]' ) && ! signedUp( dialog ) ) {
+		if ( typingElsewhere() ) {
+			// Try again once they've moved on.
+			window.setTimeout( function () {
+				openOnItsOwn( dialog );
+			}, 5000 );
+			return;
+		}
+		if ( ! document.querySelector( 'dialog[open]' ) && ! signedUp( dialog ) && ! dismissed( dialog ) ) {
 			warm( dialog );
 			openPopup( dialog );
 		}

@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\Http;
  */
 class Client
 {
-    public const VERSION = '0.4.0';
+    public const VERSION = '0.4.1';
 
     private const LISTS_CACHE = 'loreport.lists';
 
