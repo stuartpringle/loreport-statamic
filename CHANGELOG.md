@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.2
+
+- **Opening the popup no longer jumps the page to the top.** Scrolling stopped through `overflow: hidden` on `<html>`, which turns a full-height `<body>` with an overflow of its own (Tailwind's `h-full overflow-x-hidden`) into a separate scroller, so the window went to 0 and stayed there. It's now on `<body>`, and the script puts the position back if a layout still moves it. Found on whisperspace.com.
+
 ## 0.4.1
 
 - **Settings work on Statamic 6 before 6.34.** Those versions looked for the addon's settings under its package name (`resources/addons/statamic.yaml`) but saved them under its slug (`loreport.yaml`), so every setting read as empty and forms showed only the setup notice. The addon now reads the saved file itself when Statamic finds nothing.

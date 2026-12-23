@@ -83,8 +83,14 @@
 		if ( panel && ! window.getComputedStyle( dialog ).getPropertyValue( '--loreport-popup-bg' ).trim() ) {
 			panel.style.background = pageBackground( dialog );
 		}
+		var y = window.scrollY;
+		dialog.setAttribute( 'data-loreport-scroll', String( y ) );
 		dialog.showModal();
 		document.documentElement.classList.add( 'loreport-popup-open' );
+		// Some layouts still move the page when scrolling stops: put it back.
+		if ( window.scrollY !== y ) {
+			window.scrollTo( window.scrollX, y );
+		}
 		var email = dialog.querySelector( 'input[type="email"]' );
 		if ( email && ! dialog.querySelector( '.is-done' ) ) {
 			email.focus();
@@ -156,6 +162,10 @@
 		var dialog = event.target;
 		if ( dialog.classList && dialog.classList.contains( 'loreport-popup' ) ) {
 			document.documentElement.classList.remove( 'loreport-popup-open' );
+			var y = parseInt( dialog.getAttribute( 'data-loreport-scroll' ) || '', 10 );
+			if ( ! isNaN( y ) && window.scrollY !== y ) {
+				window.scrollTo( window.scrollX, y );
+			}
 			if ( ! PREVIEW && ! signedUp( dialog ) ) {
 				write( 'localStorage', 'loreport-popup:' + dialog.id, String( Date.now() ) ); // Closed: away for a while.
 			}
