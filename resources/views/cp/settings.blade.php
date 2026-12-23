@@ -109,13 +109,68 @@
                 <p>{{ __('Put the popup in your layout once:') }} <code v-pre>@{{ loreport:popup }}</code></p>
                 <p>{{ __('Open it from any button or link:') }} <code v-pre>@{{ loreport:popup_button text="Get the newsletter" }}</code> <code v-pre>&lt;button data-loreport-open&gt;</code> <code v-pre>&lt;a href="#loreport-popup"&gt;</code></p>
                 <p>{{ __('Its heading, description and delay come from Settings (Popup), or from the tag:') }} <code v-pre>@{{ loreport:popup title="Join the newsletter" delay="20" }}</code></p>
-                <p class="text-gray-600 dark:text-gray-400">{{ __('With a delay it opens on its own after that many seconds, at most once a month per visitor (closing it or signing up counts). It takes its background from your page; set --loreport-popup-bg to choose one.') }}</p>
+                <p class="text-gray-600 dark:text-gray-400">{{ __('With a delay (or "when they move to leave") it opens on its own: phones and tablets wait longer and never on the first page, and it stays away a week after someone closes it and a year after they sign up (all set in Settings → Popup). hash="newsletter" opens it at /#newsletter. It takes its background from your page; set --loreport-popup-bg to choose one. To see it, add ?loreport_popup=preview to any page\'s address.') }}</p>
             </div>
         </ui-card-panel>
 
         <ui-card-panel heading="{{ __('Statamic forms') }}">
             <div class="space-y-2 p-2 text-sm">
                 <p>{{ __('Add a checkbox or toggle (say, "subscribe") to any form, then choose the form, its list and that field in Settings. Only people who tick it are signed up.') }}</p>
+                @if (\LorePort\Statamic\Signups\Turnstile::on())
+                    <p class="text-amber-700 dark:text-amber-400">{{ __('Turnstile is on: put') }} <code v-pre>@{{ loreport:turnstile }}</code> {{ __('inside each of these forms, or nobody is signed up from them.') }}</p>
+                @endif
+                @if ($importForms !== [] && $canEditSettings)
+                    <p class="font-medium">{{ __('People who sent a form before it was connected') }}</p>
+                    <p class="text-gray-600 dark:text-gray-400">{{ __('Sends everyone who ticked the box to the form\'s list in LorePort (the key needs the "Import" permission). Running it again changes nothing for people already there.') }}</p>
+                    @foreach ($importForms as $handle => $importForm)
+                        <form method="POST" action="{{ cp_route('loreport.forms.import') }}" class="flex flex-wrap items-center gap-2">
+                            <input type="hidden" name="_token" value="{{ csrf_token() }}">
+                            <input type="hidden" name="form" value="{{ $handle }}">
+                            <span v-pre>{{ trans_choice(':form: :count person ticked the box (list: :list)|:form: :count people ticked the box (list: :list)', $importForm['people'], ['form' => $importForm['title'], 'count' => $importForm['people'], 'list' => $importForm['list_name']]) }}</span>
+                            @if ($importForm['people'] > 0)
+                                <select name="status" class="rounded border border-gray-300 px-2 py-1 text-sm dark:border-gray-700 dark:bg-gray-900">
+                                    <option value="unconfirmed">{{ __('Add them as waiting to confirm (no email is sent)') }}</option>
+                                    <option value="subscribed">{{ __('Add them as subscribed: ticking the box was enough') }}</option>
+                                </select>
+                                <ui-button type="submit" size="sm" text="{{ __('Import') }}"></ui-button>
+                            @endif
+                        </form>
+                    @endforeach
+                @endif
+            </div>
+        </ui-card-panel>
+
+        <ui-card-panel heading="{{ __('Books') }}">
+            <div class="space-y-3 p-2 text-sm">
+                @if (! $books['enabled'])
+                    <p>{{ __('Show your books and series from LorePort on this site, kept up to date as you edit them in LorePort: turn on "Show my books" in Settings (Books).') }}</p>
+                @else
+                    @php
+                        $state = $books['state'];
+                    @endphp
+                    @if ($state['synced_at'])
+                        <p v-pre>{{ __(':books books and :series series from LorePort, last copied :when.', ['books' => $state['books'], 'series' => $state['series'], 'when' => \Illuminate\Support\Carbon::createFromTimestamp($state['synced_at'])->diffForHumans()]) }}</p>
+                    @else
+                        <p>{{ __('Not copied yet.') }}</p>
+                    @endif
+                    @if ($state['error'] !== '')
+                        <p class="text-red-700 dark:text-red-400" v-pre>{{ __('The last check failed: :error', ['error' => $state['error']]) }}</p>
+                    @endif
+                    @if ($books['registered'])
+                        <p class="text-gray-600 dark:text-gray-400">{{ __('Changes reach this site within moments, and everything is checked every three hours (with the scheduler running).') }}</p>
+                    @else
+                        <p class="text-amber-700 dark:text-amber-400" v-pre>{{ __('LorePort can\'t tell this site about changes yet:') }} {{ $books['webhook_error'] ?: __('not registered.') }} {{ __('The key\'s website in LorePort must be :url, and LorePort must be able to reach :address. Until then the books are checked every three hours.', ['url' => $siteUrl, 'address' => $books['webhook_url']]) }}</p>
+                    @endif
+                    <form method="POST" action="{{ cp_route('loreport.books.sync') }}">
+                        <input type="hidden" name="_token" value="{{ csrf_token() }}">
+                        <ui-button type="submit" text="{{ __('Sync now') }}"></ui-button>
+                    </form>
+                    <p>{{ __('Every book, as a grid of covers:') }} <code v-pre>@{{ loreport:books }}</code> <code v-pre>@{{ loreport:books series="the-drowned-coast" limit="3" link="/books/[slug]" }}</code></p>
+                    <p>{{ __('One book, the featured one, or a book\'s whole page (praise, signup form, sample, series and mood boards, as set up in LorePort):') }} <code v-pre>@{{ loreport:book slug="the-starling-gambit" }}</code> <code v-pre>@{{ loreport:featured_book }}</code> <code v-pre>@{{ loreport:book_page :slug="segment_2" }}</code></p>
+                    <p>{{ __('A series, or every series:') }} <code v-pre>@{{ loreport:series slug="the-drowned-coast" }}</code> <code v-pre>@{{ loreport:all_series }}</code></p>
+                    <p>{{ __('Progress bars for the books you share how they\'re going (checked every hour), and your press kit (every three hours):') }} <code v-pre>@{{ loreport:progress }}</code> <code v-pre>@{{ loreport:progress book="the-ember-crown" words="true" }}</code> <code v-pre>@{{ loreport:press_kit }}</code></p>
+                    <p class="text-gray-600 dark:text-gray-400">{{ __('Use any of them as a pair for your own markup, for example') }} <code v-pre>@{{ loreport:books }}&lt;h3&gt;@{{ title }}&lt;/h3&gt;@{{ /loreport:books }}</code>. {{ __('Pages show this site\'s own copy and never wait on LorePort.') }}</p>
+                @endif
             </div>
         </ui-card-panel>
 

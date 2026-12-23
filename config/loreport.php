@@ -40,4 +40,16 @@ return [
     */
     'retry_days' => 7,
 
+    /*
+    | Cloudflare Turnstile on the signup forms (optional, free): make a widget
+    | for this site's address in Cloudflare (Turnstile), then set both keys.
+    | Most readers see nothing; it stops bots that post strangers' addresses,
+    | which would otherwise get confirmation emails in your name. Readers need
+    | JavaScript for it.
+    */
+    'turnstile' => [
+        'site_key' => env('LOREPORT_TURNSTILE_SITE_KEY'),
+        'secret' => env('LOREPORT_TURNSTILE_SECRET'),
+    ],
+
 ];

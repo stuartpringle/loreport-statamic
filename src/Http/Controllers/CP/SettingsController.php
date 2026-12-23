@@ -4,6 +4,9 @@ namespace LorePort\Statamic\Http\Controllers\CP;
 
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use LorePort\Statamic\Books\Books;
+use LorePort\Statamic\Books\BookSync;
+use LorePort\Statamic\Books\BookWebhook;
 use LorePort\Statamic\Client;
 use LorePort\Statamic\Connection;
 use LorePort\Statamic\Settings;
@@ -54,7 +57,53 @@ class SettingsController extends CpController
             'source' => Connection::source(),
             'canConnect' => $this->canConnect(),
             'proxyWarning' => self::behindUntrustedProxy(request()),
+            'books' => $this->booksStatus(),
+            'importForms' => $client->configured() ? app(\LorePort\Statamic\Imports\FormImport::class)->forms() : [],
         ]);
+    }
+
+    /** @return array{enabled: bool, state: array, webhook_error: string, registered: bool, webhook_url: string} */
+    private function booksStatus(): array
+    {
+        $books = app(Books::class);
+        $webhook = app(BookWebhook::class);
+
+        return [
+            'enabled' => $books->enabled(),
+            'state' => $books->state(),
+            'webhook_error' => $webhook->stored()['error'],
+            'registered' => $webhook->registered(),
+            'webhook_url' => BookWebhook::url(),
+        ];
+    }
+
+    /** "Sync now": registers the webhook again (in case it was lost) and copies everything. */
+    public function syncBooks(BookSync $sync, BookWebhook $webhook, Books $books): RedirectResponse
+    {
+        abort_unless(User::current()?->can('view loreport'), 403);
+        if (! $books->enabled()) {
+            return back()->with('loreport_error', __('Turn Books on in the LorePort settings first.'));
+        }
+        $webhook->register();
+        $result = $sync->sync();
+        // Writing progress and the press kit, which LorePort changes without a webhook.
+        app(\LorePort\Statamic\Books\Progress::class)->refresh();
+        app(\LorePort\Statamic\Books\PressKit::class)->refresh();
+
+        return $result['ok']
+            ? back()->with('loreport_success', __('Synced :books books and :series series from LorePort.', ['books' => $result['books'], 'series' => $result['series']]))
+            : back()->with('loreport_error', __('Couldn\'t sync the books: :error', ['error' => $result['error']]));
+    }
+
+    /** Sends a Statamic form's past submissions (those who ticked its box) to LorePort. */
+    public function importForm(Request $request, \LorePort\Statamic\Imports\FormImport $import): RedirectResponse
+    {
+        abort_unless(User::current()?->can('edit '.Settings::PACKAGE.' settings'), 403);
+        $result = $import->run((string) $request->input('form', ''), (string) $request->input('status', 'unconfirmed'));
+
+        return $result['ok']
+            ? back()->with('loreport_success', trans_choice('Sent :count person to LorePort. The import is running: its results are on the list\'s Import page in LorePort.|Sent :count people to LorePort. The import is running: its results are on the list\'s Import page in LorePort.', $result['rows'], ['count' => $result['rows']]))
+            : back()->with('loreport_error', __('Couldn\'t import: :error', ['error' => $result['error']]));
     }
 
     /** Connects with a pasted key, after checking it with LorePort. */
@@ -95,6 +144,9 @@ class SettingsController extends CpController
             $revoked = $client->request('DELETE', 'me')['status'] === 200;
         }
 
+        // Books: LorePort stops sending this site book changes, and the copy (another account's) goes.
+        app(BookWebhook::class)->unregister();
+        app(Books::class)->clear();
         Connection::forget();
         @unlink($queue->path());
         $addon = Addon::get(Settings::PACKAGE);

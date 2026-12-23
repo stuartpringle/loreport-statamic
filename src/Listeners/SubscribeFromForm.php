@@ -9,6 +9,7 @@ use LorePort\Statamic\Settings;
 use LorePort\Statamic\Signups\Limits;
 use LorePort\Statamic\Signups\Signups;
 use LorePort\Statamic\Signups\Tags;
+use LorePort\Statamic\Signups\Turnstile;
 use Statamic\Events\SubmissionCreated;
 
 /**
@@ -42,6 +43,13 @@ class SubscribeFromForm
         }
 
         $request = request();
+        // With Turnstile on, the form must carry its widget ({{ loreport:turnstile }}) and the
+        // reader must pass: the submission is still saved, but nobody is signed up without it.
+        if (Turnstile::on() && ! Turnstile::passes($request?->input(Turnstile::FIELD), $request?->ip())) {
+            Log::warning('[LorePort] A signup from the form "'.$form->handle().'" wasn\'t sent: Turnstile didn\'t pass. If this form has no {{ loreport:turnstile }} inside it, add it.');
+
+            return;
+        }
         $email = (string) self::text($data->get($setup['email_field']));
         // The same limits as the signup form: a form with an opt-in box is just as open to bots.
         if (Limits::sentRecently($email, $setup['list']) !== null) {
@@ -77,7 +85,7 @@ class SubscribeFromForm
      *
      * @param  \Statamic\Fields\Field|null  $field
      */
-    private static function consentWording($field, mixed $value): ?string
+    public static function consentWording($field, mixed $value): ?string
     {
         if ($field === null) {
             return null;
@@ -102,7 +110,7 @@ class SubscribeFromForm
     }
 
     /** A checkbox, toggle or "yes" answer. Checkboxes come as a list of the ticked options. */
-    private static function ticked(mixed $value): bool
+    public static function ticked(mixed $value): bool
     {
         if (is_array($value)) {
             return $value !== [] && collect($value)->contains(fn ($v) => self::ticked($v) || (is_string($v) && trim($v) !== '' && ! in_array(strtolower(trim($v)), ['0', 'no', 'false', 'off'], true)));
@@ -114,7 +122,7 @@ class SubscribeFromForm
         return in_array(strtolower(trim((string) $value)), ['1', 'yes', 'true', 'on'], true);
     }
 
-    private static function text(mixed $value): ?string
+    public static function text(mixed $value): ?string
     {
         if (is_array($value)) {
             $value = implode(' ', array_filter($value, 'is_scalar'));

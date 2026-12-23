@@ -1,7 +1,7 @@
 {{--
     LorePort signup form. Variables: $id, $action, $token, $source, $title,
     $description, $button, $showName, $layout (stacked|inline), $style
-    (card|plain), $consent, $status, $class, $site, $assets (bool), $cssUrl, $jsUrl.
+    (card|plain), $consent, $status, $class, $formClass, $site, $assets (bool), $cssUrl, $jsUrl.
 --}}
 @if ($assets)
 <link rel="stylesheet" href="{{ $cssUrl }}">
@@ -11,7 +11,7 @@
     $good = in_array($status, \LorePort\Statamic\Signups\Signups::GOOD, true);
 @endphp
 <div id="{{ $id }}" class="loreport-signup loreport-signup--{{ $layout }} loreport-signup--{{ $style }}{{ $good ? ' is-done' : '' }}{{ $class !== '' ? ' '.$class : '' }}">
-    <form class="loreport-signup__form" method="post" action="{{ $action }}">
+    <form class="loreport-signup__form{{ $formClass !== '' ? ' '.$formClass : '' }}" method="post" action="{{ $action }}">
         @if ($title !== '' || $description !== '')
             <div class="loreport-signup__header">
                 @if ($title !== '')<p class="loreport-signup__title">{{ $title }}</p>@endif
@@ -43,6 +43,7 @@
                     <span>{{ $consent }}</span>
                 </label>
             </p>
+            {!! \LorePort\Statamic\Signups\Turnstile::widget() !!}
             <p class="loreport-signup__submit">
                 <button type="submit" class="loreport-signup__button"><span class="loreport-signup__button-text">{{ $button }}</span></button>
             </p>

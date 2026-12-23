@@ -5,6 +5,7 @@ namespace LorePort\Statamic\Tags;
 use LorePort\Statamic\Client;
 use LorePort\Statamic\Settings;
 use LorePort\Statamic\Signups\FormRenderer;
+use LorePort\Statamic\Signups\PopupExtras;
 use LorePort\Statamic\Signups\FormToken;
 use Statamic\Facades\User;
 use Statamic\Tags\Tags;
@@ -31,6 +32,10 @@ use Statamic\Tags\Tags;
  */
 class LorePort extends Tags
 {
+    use Concerns\BookTags;
+    use Concerns\PressKitTags;
+    use Concerns\ProgressTags;
+
     protected static $handle = 'loreport';
 
     /** {{ loreport }} is the same as {{ loreport:form }}. */
@@ -70,7 +75,8 @@ class LorePort extends Tags
                     .'<input type="hidden" name="loreport_token" value="'.e($token).'">'
                     .'<input type="hidden" name="loreport_source" value="'.e($this->source()).'">'
                     .'<input type="hidden" name="loreport_site" value="'.e(self::site()).'">'
-                    .'<div style="position:absolute;left:-9999px" aria-hidden="true"><input type="text" name="loreport_website" tabindex="-1" autocomplete="off"></div>',
+                    .'<div style="position:absolute;left:-9999px" aria-hidden="true"><input type="text" name="loreport_website" tabindex="-1" autocomplete="off"></div>'
+                    .\LorePort\Statamic\Signups\Turnstile::widget(),
             ]);
         }
 
@@ -88,6 +94,7 @@ class LorePort extends Tags
             'layout' => (string) $this->params->get('layout', 'stacked'),
             'style' => (string) $this->params->get('style', 'card'),
             'class' => (string) $this->params->get('class', ''),
+            'form_class' => (string) $this->params->get('form_class', ''),
             'assets' => $this->params->bool('assets', true),
             'source' => $this->source(),
             'tags' => $this->tags(),
@@ -137,12 +144,28 @@ class LorePort extends Tags
     }
 
     /**
+     * {{ loreport:turnstile }}: Cloudflare Turnstile's widget, for inside a
+     * Statamic form that signs people up (Settings → Statamic forms). Nothing
+     * when Turnstile is off. LorePort's own forms include it themselves.
+     */
+    public function turnstile(): string
+    {
+        return \LorePort\Statamic\Signups\Turnstile::widget();
+    }
+
+    /**
      * {{ loreport:popup }}: the form in a popup. Put it once in the layout;
      * buttons and links open it with data-loreport-open (or href="#loreport-popup").
      * Takes the form's parameters, plus:
      *   delay  seconds before it opens on its own (default 0: only when a button opens it);
      *          once closed or signed up, it doesn't open on its own again for 30 days
      *   id     to have more than one popup (data-loreport-open="that-id")
+     *   hash   an address hash that opens it, on arrival and when a link changes it:
+     *          hash="newsletter" opens it at /#newsletter (default: the popup's id)
+     *   exit, touch_delay, touch_views, dismiss_days, signed_up_days (0: for good),
+     *   image (an address or asset), image_alt, book (a LorePort book's slug: its cover),
+     *   note (with {words} linked to privacy="/privacy"), skip (paths, one per line, * for any):
+     *          as in Settings → Popup, which gives the defaults
      */
     public function popup()
     {
@@ -156,9 +179,26 @@ class LorePort extends Tags
         $options['title'] = $options['title'] !== '' ? $options['title'] : (string) (Settings::get('popup_title') ?: __('Join the newsletter'));
         $options['description'] = $options['description'] !== '' ? $options['description'] : (string) Settings::get('popup_description', '');
 
+        $int = fn (string $param, string $setting, int $default) => $this->params->has($param)
+            ? $this->params->int($param, $default)
+            : (is_numeric(Settings::get($setting)) ? (int) Settings::get($setting) : $default);
+        $text = fn (string $param, string $setting) => $this->params->has($param)
+            ? $this->params->get($param)
+            : Settings::get($setting, '');
+        $signedUpAlways = $this->params->has('signed_up_days') ? $this->params->int('signed_up_days', 365) === 0 : (bool) Settings::get('popup_signed_up_always', false);
+
         return app(FormRenderer::class)->renderPopup($options + [
             'id' => (string) $this->params->get('id', 'loreport-popup'),
-            'delay' => $this->params->has('delay') ? $this->params->int('delay', 0) : (int) Settings::get('popup_delay', 0),
+            'delay' => $int('delay', 'popup_delay', 0),
+            'hash' => (string) $this->params->get('hash', ''),
+            'exit' => $this->params->has('exit') ? $this->params->bool('exit') : (bool) Settings::get('popup_exit_intent', false),
+            'touch_delay' => $int('touch_delay', 'popup_touch_delay', 30),
+            'touch_views' => $int('touch_views', 'popup_touch_views', 2),
+            'dismiss_days' => $int('dismiss_days', 'popup_dismiss_days', 7),
+            'signed_up_days' => $signedUpAlways ? 0 : max(1, $int('signed_up_days', 'popup_signed_up_days', 365)),
+            'image' => PopupExtras::image($text('image', 'popup_image'), (string) $text('book', 'popup_book'), (string) $this->params->get('image_alt', '')),
+            'note' => PopupExtras::note((string) $text('note', 'popup_note'), (string) $text('privacy', 'popup_privacy_url')),
+            'skip' => PopupExtras::skipped(request()->path(), (string) $text('skip', 'popup_skip')),
         ]);
     }
 

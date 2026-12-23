@@ -13,5 +13,7 @@ Route::get('loreport', fn () => redirect()->to(cp_route('loreport.embedded', arr
 Route::get('loreport/settings', [SettingsController::class, 'index'])->name('loreport.index');
 Route::post('loreport/connect', [SettingsController::class, 'connect'])->name('loreport.connect');
 Route::post('loreport/disconnect', [SettingsController::class, 'disconnect'])->name('loreport.disconnect');
+Route::post('loreport/books/sync', [SettingsController::class, 'syncBooks'])->name('loreport.books.sync');
+Route::post('loreport/forms/import', [SettingsController::class, 'importForm'])->name('loreport.forms.import');
 Route::post('loreport/embed-link', [EmbedController::class, 'link'])->name('loreport.embed-link');
 Route::get('loreport/{page}', [EmbedController::class, 'show'])->where('page', '[a-z0-9-]+')->name('loreport.embedded');

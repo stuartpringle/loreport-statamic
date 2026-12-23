@@ -40,6 +40,8 @@ class FormRenderer
             'layout' => ($options['layout'] ?? '') === 'inline' ? 'inline' : 'stacked',
             'style' => ($options['style'] ?? '') === 'plain' ? 'plain' : 'card',
             'class' => trim(preg_replace('/[^A-Za-z0-9_ -]/', '', (string) ($options['class'] ?? ''))),
+            // On the <form> itself, e.g. "nocaptcha" for captcha addons that attach to every form.
+            'formClass' => trim(preg_replace('/[^A-Za-z0-9_ -]/', '', (string) ($options['form_class'] ?? ''))),
             'consent' => Signups::consentText($list, \Statamic\Facades\Site::current()?->name()),
             'status' => $status,
             // The stylesheet and script once per page, with the first form.
@@ -59,9 +61,19 @@ class FormRenderer
 
         return view('loreport::popup', [
             'popupId' => $id,
-            'delay' => max(0, (int) ($options['delay'] ?? 0)),
+            'delay' => empty($options['skip']) ? max(0, min(600, (int) ($options['delay'] ?? 0))) : 0,
+            // A link to this hash, from this site or another, opens the popup.
+            'hash' => preg_replace('/[^A-Za-z0-9_-]/', '', ltrim((string) ($options['hash'] ?? ''), '#')) ?: $id,
+            // On pages to skip it's still there for buttons, but never opens on its own.
+            'exit' => ! empty($options['exit']) && empty($options['skip']),
+            'touchDelay' => max(0, min(600, (int) ($options['touch_delay'] ?? 30))),
+            'touchViews' => max(1, min(10, (int) ($options['touch_views'] ?? 2))),
+            'dismissDays' => max(0, min(3650, (int) ($options['dismiss_days'] ?? 7))),
+            'signedUpDays' => max(0, min(3650, (int) ($options['signed_up_days'] ?? 365))),
+            'image' => $options['image'] ?? null,
+            'note' => (string) ($options['note'] ?? ''),
             'label' => trim((string) ($options['title'] ?? '')) ?: __('Newsletter signup'),
-            'form' => $this->render(['style' => 'plain'] + $options),
+            'form' => $this->render(['style' => 'plain'] + array_diff_key($options, array_flip(['image', 'note', 'skip', 'exit']))),
         ])->render();
     }
 

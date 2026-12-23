@@ -13,6 +13,7 @@ use LorePort\Statamic\Signups\FormToken;
 use LorePort\Statamic\Signups\Limits;
 use LorePort\Statamic\Signups\Signups;
 use LorePort\Statamic\Signups\Tags;
+use LorePort\Statamic\Signups\Turnstile;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -45,6 +46,8 @@ class SignupController extends Controller
             $status = 'consent';
         } elseif (Limits::tooMany($request->ip())) {
             $status = 'limited';
+        } elseif (! Turnstile::passes($request->input(Turnstile::FIELD), $request->ip())) {
+            $status = 'robot';
         } elseif (($before = Limits::sentRecently($email, $token['list_id'])) !== null) {
             // The same address again: LorePort has it already, so don't send (or email) twice; same answer as before.
             $status = $before;
@@ -75,10 +78,20 @@ class SignupController extends Controller
         return redirect()->to($this->back($request, $status));
     }
 
+    /** POST /!/loreport/token: a fresh token for a form on an old cached page (see FormToken::renew). */
+    public function token(Request $request): JsonResponse
+    {
+        $token = FormToken::renew((string) $request->input('loreport_token', ''));
+
+        return response()
+            ->json($token === null ? ['token' => null] : ['token' => $token], $token === null ? 422 : 200)
+            ->header('Cache-Control', 'no-store, private');
+    }
+
     /** The CSS and script for the form, cached by browsers for a year (the URL carries the version). */
     public function asset(string $file): Response
     {
-        $files = ['form.css' => 'text/css', 'form.js' => 'text/javascript'];
+        $files = ['form.css' => 'text/css', 'form.js' => 'text/javascript', 'books.css' => 'text/css'];
         abort_unless(isset($files[$file]), 404);
 
         return response()->file(__DIR__.'/../../../resources/dist/'.$file, [

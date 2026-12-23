@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
+use LorePort\Statamic\Http\Controllers\BooksController;
 use LorePort\Statamic\Http\Controllers\SignupController;
 
 // Under Statamic's action prefix: /!/loreport/...
@@ -16,4 +17,10 @@ $csrf = array_values(array_filter([
 ], 'class_exists'));
 
 Route::post('signup', [SignupController::class, 'store'])->withoutMiddleware($csrf);
-Route::get('{file}', [SignupController::class, 'asset'])->where('file', 'form\.(css|js)');
+// A fresh form token for a form on an old cached page.
+Route::post('token', [SignupController::class, 'token'])->withoutMiddleware($csrf)->middleware('throttle:30,1');
+Route::get('{file}', [SignupController::class, 'asset'])->where('file', 'form\.(css|js)|books\.css');
+
+// Books: LorePort's signed webhook (no CSRF token: LorePort's signature instead), and the copied covers.
+Route::post('webhook', [BooksController::class, 'webhook'])->withoutMiddleware($csrf);
+Route::get('covers/{file}', [BooksController::class, 'cover'])->where('file', '[0-9a-f]{64}\.(jpg|png|webp|gif)');

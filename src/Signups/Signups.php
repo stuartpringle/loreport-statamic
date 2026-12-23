@@ -18,7 +18,7 @@ class Signups
     public const GOOD = ['pending', 'subscribed', 'already', 'queued'];
 
     /** Every outcome a form can show. */
-    public const STATUSES = ['pending', 'subscribed', 'already', 'queued', 'refused', 'invalid', 'consent', 'limited', 'expired', 'error'];
+    public const STATUSES = ['pending', 'subscribed', 'already', 'queued', 'refused', 'invalid', 'consent', 'limited', 'expired', 'robot', 'error'];
 
     public function __construct(
         private Client $client,
@@ -115,6 +115,7 @@ class Signups
             'consent' => __('Please tick the box to agree to the emails.'),
             'limited' => __('Please wait a few minutes and try again.'),
             'expired' => __('This form is out of date. Please reload the page and try again.'),
+            'robot' => __('We couldn\'t check that you\'re not a robot. Please try again.'),
             default => __('Sorry, something went wrong. Please try again later.'),
         };
     }

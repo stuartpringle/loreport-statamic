@@ -27,8 +27,38 @@ class FormToken
         return rtrim(strtr(base64_encode($payload), '+/', '-_'), '=').'.'.self::sign($payload);
     }
 
+    /**
+     * Forms on statically cached pages can be shown long after the page was
+     * made (Statamic's half and full caches keep a page until its content
+     * changes), so the form's script swaps a token older than this for a new one.
+     */
+    public const RENEW_AFTER_DAYS = 7;
+
     /** @return array{list_id: string, shown_at: int, tags: list<string>}|null */
     public static function read(string $token): ?array
+    {
+        $read = self::parse($token);
+        if ($read === null || now()->getTimestamp() - $read['shown_at'] > self::MAX_DAYS * 86400) {
+            return null; // An old form: the reader is asked to reload the page.
+        }
+
+        return $read;
+    }
+
+    /**
+     * A new token for the same list and tags, from a properly signed one of
+     * any age (a form on an old cached page). It counts as shown MIN_SECONDS
+     * ago: the page itself was shown long before, so it's not a bot's instant post.
+     */
+    public static function renew(string $token): ?string
+    {
+        $read = self::parse($token);
+
+        return $read === null ? null : self::make($read['list_id'], now()->getTimestamp() - self::MIN_SECONDS, $read['tags']);
+    }
+
+    /** @return array{list_id: string, shown_at: int, tags: list<string>}|null */
+    private static function parse(string $token): ?array
     {
         $parts = explode('.', $token, 2);
         if (count($parts) !== 2) {
@@ -45,10 +75,6 @@ class FormToken
         if (! in_array(count($fields), [2, 3], true) || $fields[0] === '' || ! ctype_digit($fields[1])) {
             return null;
         }
-        if (now()->getTimestamp() - (int) $fields[1] > self::MAX_DAYS * 86400) {
-            return null; // An old form: the reader is asked to reload the page.
-        }
-
         return ['list_id' => $fields[0], 'shown_at' => (int) $fields[1], 'tags' => Tags::clean($fields[2] ?? '')];
     }
 

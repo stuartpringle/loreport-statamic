@@ -50,7 +50,7 @@ class PopupAndWidgetTest extends TestCase
         $html = $this->antlers('{{ loreport:popup_button text="Join the Signal" }} {{ loreport:popup title="Join the newsletter" delay="20" }}');
 
         $this->assertStringContainsString('<button type="button" class="loreport-popup-button" data-loreport-open="">Join the Signal</button>', $html);
-        $this->assertStringContainsString('<dialog id="loreport-popup" class="loreport-popup" aria-label="Join the newsletter" data-loreport-delay="20">', $html);
+        $this->assertStringContainsString('<dialog id="loreport-popup" class="loreport-popup" aria-label="Join the newsletter" data-loreport-hash="loreport-popup" data-loreport-delay="20" data-loreport-touch-delay="30" data-loreport-touch-views="2" data-loreport-dismiss-days="7" data-loreport-signed-up-days="365">', $html);
         $this->assertStringContainsString('data-loreport-close', $html);
         $this->assertStringContainsString('loreport-signup--plain', $html, 'No card inside the popup.');
         $this->assertStringContainsString('name="loreport_consent"', $html);
@@ -59,10 +59,56 @@ class PopupAndWidgetTest extends TestCase
         $this->settings(['default_list' => 'list_fantasy', 'popup_title' => 'Get chapter one free', 'popup_delay' => 15]);
         $this->app->forgetScopedInstances();
         $fromSettings = $this->antlers('{{ loreport:popup id="from-settings" }}');
-        $this->assertStringContainsString('aria-label="Get chapter one free" data-loreport-delay="15"', $fromSettings);
+        $this->assertStringContainsString('aria-label="Get chapter one free" data-loreport-hash="from-settings" data-loreport-delay="15"', $fromSettings);
+
+        // hash: another address hash opens it (links from other sites to /#newsletter); unsafe characters are dropped.
+        $hashed = $this->antlers('{{ loreport:popup id="signal" hash="#news<letter>" }}');
+        $this->assertStringContainsString('class="loreport-signup__form nocaptcha"', $this->antlers('{{ loreport:popup id="c" form_class="nocaptcha" }}'));
+        $this->assertStringContainsString('<dialog id="signal" class="loreport-popup" aria-label="Get chapter one free" data-loreport-hash="newsletter"', $hashed);
 
         $custom = $this->antlers('{{ loreport:popup_button class="btn btn-blue" popup="books" }}<strong>Books</strong>{{ /loreport:popup_button }}');
         $this->assertStringContainsString('<button type="button" class="btn btn-blue" data-loreport-open="books"><strong>Books</strong></button>', $custom);
+    }
+
+    public function test_the_popup_s_timing_image_note_and_pages_to_skip(): void
+    {
+        $this->fakeLorePort();
+        $this->settings([
+            'default_list' => 'list_fantasy',
+            'popup_delay' => 20,
+            'popup_exit_intent' => true,
+            'popup_touch_delay' => 45,
+            'popup_touch_views' => 3,
+            'popup_dismiss_days' => 0,
+            'popup_signed_up_always' => true,
+            'popup_image' => '/assets/starling.jpg',
+            'popup_note' => 'No spam. See our {privacy policy} for <em>The Starling</em><script>x</script>.',
+            'popup_privacy_url' => '/privacy',
+            'popup_skip' => "/contact\n/shop/*",
+        ]);
+
+        $html = $this->antlers('{{ loreport:popup }}');
+        $this->assertStringContainsString('class="loreport-popup loreport-popup--art"', $html);
+        $this->assertStringContainsString('data-loreport-delay="20" data-loreport-exit="1" data-loreport-touch-delay="45" data-loreport-touch-views="3" data-loreport-dismiss-days="0" data-loreport-signed-up-days="0"', $html);
+        $this->assertStringContainsString('<img class="loreport-popup__image" src="/assets/starling.jpg" alt="" loading="lazy">', $html);
+        $this->assertStringContainsString('<p class="loreport-popup__note">No spam. See our <a href="/privacy" target="_blank" rel="noopener">privacy policy</a> for <em>The Starling</em>&lt;script&gt;x&lt;/script&gt;.</p>', $html);
+
+        // The tag's parameters win; a javascript: image is dropped.
+        $this->app->forgetScopedInstances();
+        $tag = $this->antlers('{{ loreport:popup id="two" exit="false" dismiss_days="3" signed_up_days="30" image="javascript:alert(1)" note="Hi" }}');
+        $this->assertStringNotContainsString('data-loreport-exit', $tag);
+        $this->assertStringContainsString('data-loreport-dismiss-days="3" data-loreport-signed-up-days="30"', $tag);
+        $this->assertStringNotContainsString('<img', $tag);
+        $this->assertStringContainsString('<p class="loreport-popup__note">Hi</p>', $tag);
+
+        // On a page to skip it's there for buttons, but never opens on its own.
+        $this->assertTrue(\LorePort\Statamic\Signups\PopupExtras::skipped('shop/dice/d20', "/contact\n/shop/*"));
+        $this->assertTrue(\LorePort\Statamic\Signups\PopupExtras::skipped('/contact/', '/contact'));
+        $this->assertFalse(\LorePort\Statamic\Signups\PopupExtras::skipped('/contact-us', '/contact'));
+        $skipped = app(\LorePort\Statamic\Signups\FormRenderer::class)->renderPopup(['list' => 'list_fantasy', 'id' => 'skip', 'delay' => 20, 'exit' => true, 'skip' => true]);
+        $this->assertStringContainsString('<dialog id="skip"', $skipped);
+        $this->assertStringNotContainsString('data-loreport-delay', $skipped);
+        $this->assertStringNotContainsString('data-loreport-exit', $skipped);
     }
 
     public function test_the_dashboard_widget_shows_totals_and_newest_subscribers(): void

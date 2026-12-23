@@ -11,9 +11,11 @@ Newsletter signup forms for authors, connected to [LorePort](https://loreport.ca
 - **A "LorePort list" field** for blueprints, so each book or series page can sign readers up to its own list.
 - **Tags:** tag readers by where they signed up (a book page, the footer, the contact form), for segments in LorePort.
 - **Statamic forms:** add a "subscribe" checkbox to any form (a contact form, say). People who tick it are signed up; people who don't, never are.
-- **A popup:** `{{ loreport:popup }}` once in your layout, opened by any button (`{{ loreport:popup_button }}`, or your own with `data-loreport-open`), and optionally on its own after a delay.
+- **A popup:** `{{ loreport:popup }}` once in your layout, opened by any button (`{{ loreport:popup_button }}`, or your own with `data-loreport-open`), a link to its address hash, and optionally on its own: after a delay or when the visitor moves to leave, with phones treated gently, an image such as a book cover, and a privacy note.
+- **Spam protection** without captchas, plus optional Cloudflare Turnstile for sites bots have found.
 - **LorePort in the control panel:** your **Subscribers**, **Lists** and **Newsletters** (writing, sections, layouts, scheduling and results) are LorePort's own pages, shown in Statamic's control panel, so they're always the same as in LorePort. Plus a **Settings** page explaining forms and the popup, and a **dashboard widget** with the newest subscribers.
 
+- **Your books, from LorePort:** your books and series copied to your site and kept up to date as you edit them in LorePort: a grid of covers with buy buttons, one book, a series, a whole book page with praise, a signup form, a sample and mood boards. Plus progress bars for the books you're writing ("62% drafted") and your press kit. Tags for Antlers and Blade, or pairs for your own markup.
 - **Multi-site and languages:** a default list per site, and readers' text in their site's language (French included).
 
 Signups go to LorePort the same way its own forms do: double opt-in where the list uses it, and a consent record with the reader's IP address, browser and the wording they agreed to. If LorePort can't be reached, signups wait on your site and are retried for up to a week.
@@ -57,6 +59,7 @@ Then, in the control panel, open **Addons → LorePort → Settings** and choose
 | `style` | `card` (default, a soft panel) or `plain` (just the fields, for footers and sidebars). |
 | `tags` | LorePort tags for readers who sign up here: `tags="Starling Gambit page, Website"`, or a Taggable field: `:tags="newsletter_tags"`. See [Tags](#tags). |
 | `class` | Extra CSS classes. |
+| `form_class` | Classes on the `<form>` element itself, for example `form_class="nocaptcha"` so a captcha addon that attaches to every form leaves this one alone. |
 | `assets` | `false` to leave out the addon's stylesheet and script, if you style the form yourself. |
 
 ```antlers
@@ -144,12 +147,25 @@ Then open it from anywhere:
 
 | Popup parameter | |
 |---|---|
-| `delay` | Seconds before it opens on its own (default from Settings → Popup, else `0`: only from a button). Once someone closes it or signs up, it won't open on its own again for 30 days. |
+| `delay` | Seconds before it opens on its own on computers (default from Settings → Popup, else `0`: only from a button). |
+| `exit` | `true`: on computers, also open when the pointer leaves through the top of the window (after a few seconds on the page). |
+| `touch_delay`, `touch_views` | Phones and tablets: seconds before it opens (30) and from which page of the visit (2). Google ranks a page lower when a popup covers it as soon as someone arrives from a search. `touch_delay="0"`: never on its own. |
+| `dismiss_days` | After someone closes it, how long it stays away (7; `0`: it can open again on the next page). |
+| `signed_up_days` | After someone signs up through any LorePort form on the site, or arrives from one of your LorePort newsletters, how long it stays away (365; `0`: for good). |
+| `image` | An image beside the form (above it on phones): an address, an asset field (`:image="cover"`) or `container::path`. `image_alt` for its text. |
+| `book` | A LorePort book's slug: its cover is the image (with Books on). |
+| `note` | A line under the form; words in `{braces}` link to `privacy="/privacy"`. `<em>`, `<strong>` and `<br>` are kept. |
+| `skip` | Paths where it never opens on its own (buttons still open it), one per line or comma-separated, `*` for anything: `skip="/contact, /shop/*"`. |
 | `id` | For more than one popup: `id="books"`, opened with `data-loreport-open="books"`. |
+| `hash` | An address hash that opens it: `hash="newsletter"` opens it at `/#newsletter`, when a visitor arrives (say from a link on another site) or when a link on the page changes the hash. Default: the popup's `id`. Closing it takes the hash off the address. |
 
 ![The popup, taking its colours from the page](docs/screenshots/popup.png)
 
-The popup closes with Escape, the close button or a click outside, keeps keyboard focus inside while open, and takes its background from your page (so it suits dark sites). To choose the background yourself: `dialog.loreport-popup { --loreport-popup-bg: #111827; }`.
+Every one of these can be set once in **Settings → Popup**; the tag's parameters win. The popup never opens on its own on a page that already has a signup form, and whether it opens is decided in the browser, so it works on statically cached pages. To see it, add `?loreport_popup=preview` to any page's address: it opens straight away and remembers nothing.
+
+The popup closes with Escape, the close button or a click outside, keeps keyboard focus inside while open, and takes its background from your page (so it suits dark sites). To choose the background yourself: `dialog.loreport-popup { --loreport-popup-bg: #111827; }`. The form's own colours are set on `.loreport-signup`, so set them there for the popup: `dialog.loreport-popup .loreport-signup { --loreport-accent: #2563eb; --loreport-good: #4ade80; --loreport-bad: #f87171; }` (lighter success and error colours read better on a dark panel).
+
+Scripts can open it too: `window.dispatchEvent(new CustomEvent('loreport:open'))`, or `$dispatch('loreport:open')` in Alpine (give `{detail: {id: 'books'}}` for another popup).
 
 `loreport:popup_button` takes `text`, `class` (your own classes replace the built-in look) and `popup` (which popup). As a pair, its content becomes the button's.
 
@@ -179,7 +195,98 @@ Up to 10 per signup, 64 characters each. They travel inside the form's signed to
 1. Add a **Checkboxes** or **Toggle** field to the form, for example handle `subscribe` with the option "Email me news about new books".
 2. In **Addons → LorePort → Settings → Statamic forms**, add the form, choose its list, and enter the consent field's handle. If your fields aren't called `email` and `name`, enter their handles too (`first_name, last_name` works for the name). Add **Tags** to tag the people it signs up.
 
-Only submissions with the box ticked are signed up, after Statamic's own validation and honeypot.
+Only submissions with the box ticked are signed up, after Statamic's own validation and honeypot. With [Turnstile](#turnstile) on, add `{{ loreport:turnstile }}` inside the form too.
+
+### People who sent a form before it was connected
+
+Statamic keeps every submission, so people who ticked the box before the form was set up here can be moved over. In **LorePort → Settings**, under **Statamic forms**, each form shows how many ticked it; **Import** sends them to the form's list in LorePort (or `php artisan loreport:import-form contact`, with `--dry-run` to count only). Each address goes once, with the date of the first time they agreed, the form's and the site's tags, and a consent record naming the box's wording and the form.
+
+They're added as **waiting to confirm**, and nobody is emailed: LorePort can send them a reminder to confirm when you choose. If ticking the box was enough for you, choose **subscribed** (`--subscribed`) instead. Running it again changes nothing for people already there. The key needs LorePort's **Import** permission (`imports:write`).
+
+Other newsletter tools (Mailchimp, MailerLite, Kit, Substack and more, or a CSV file) are imported in LorePort itself: open **Subscribers → Lists**, choose the list and **Import**, right here in the control panel.
+
+## Books
+
+Show your books and series from LorePort on your site, in your own design. Turn on **Show my books** in the addon's Settings (Books), and choose the pen name if you have more than one. The key needs **Read books** (`books:read`), on every plan.
+
+Your site keeps its own copy of the books (in `storage/app/loreport`, with the covers), so pages never wait on LorePort and keep working if it's down. The copy stays current on its own: the addon registers a webhook with LorePort, so a change you make in LorePort reaches the site within moments, and the scheduler checks everything every three hours as a backup (`php artisan loreport:books` does the same by hand, and so does **Sync now** under LorePort → Settings). For the webhook, the key's website in LorePort must be your site's address (`APP_URL`), and LorePort must be able to reach `/!/loreport/webhook` on it. Statamic's static cache is cleared whenever the books change; listen for `LorePort\Statamic\Books\BooksChanged` to clear anything else, such as a CDN. Drafts never show.
+
+```antlers
+{{ loreport:books }}                                    {{# every book: a grid of covers, titles and buy buttons #}}
+{{ loreport:books series="the-drowned-coast" limit="3" link="/books/[slug]" }}
+{{ loreport:book slug="the-starling-gambit" }}          {{# one book, with its blurb and buy buttons #}}
+{{ loreport:featured_book }}                            {{# the book you feature in LorePort #}}
+{{ loreport:series slug="the-drowned-coast" }}          {{# a series, its books in reading order, "Start here" #}}
+{{ loreport:all_series }}
+{{ loreport:book_page :slug="segment_2" }}              {{# a book's whole page, as set up in LorePort #}}
+{{ loreport:mood_boards book="the-starling-gambit" }}   {{# the book's public Pinterest mood boards #}}
+```
+
+- `link` says where a book's cover and title go: `link="/books/[slug]"` for pages on your site (`[id]` works too), `link="loreport"` for its LorePort page, `link="false"` for none. By default, its LorePort page while that's published.
+- **A book's page** (`loreport:book_page`) shows the book, then the sections you switched on for it in LorePort, in your order: praise, a signup form for the book's list, the sample, the rest of the series, and its mood boards last. `sections="praise,sample"` shows only those; `name="false"` leaves the name box out of the form. To give every book a page, add a route such as `Route::statamic('books/{slug}', 'book')` and use `{{ loreport:book_page :slug="slug" }}` in that template.
+- **Mood boards** show as cards with the board's cover (kept by LorePort, so nothing loads from Pinterest), linking to Pinterest, and with **Show the board** when you chose to show the board itself in LorePort. Changes to boards reach the site at the next three-hourly check or Sync now.
+- Buy buttons go through LorePort's click counter with your site as the source, so LorePort shows where clicks came from. Amazon links send readers to their own country's store.
+- Formatted text (blurbs, series descriptions, samples) is filtered to plain formatting when it's copied.
+- The default look (`/!/loreport/books.css`, loaded once per page) takes your fonts and colours. Restyle the `.loreport-*` classes, or leave the stylesheet out with `assets="false"`.
+
+### Your own markup
+
+Every books tag works as a pair. Inside, you get the book's fields: `id`, `slug`, `title`, `subtitle`, `series_name`, `series_number`, `series_line` ("Book 2 of The Drowned Coast"), `tagline`, `pitch`, `blurb`, `about_html` (the blurb with your formatting), `card_html` (your card words, else the blurb), `cover_url`, `cover_width`, `cover_height`, `release_date`, `upcoming`, `featured`, `url` (its LorePort page), `link`, `buttons` (`label`, `url`, `retailer`), `formats`, `mood_boards` (`name`, `url`, `cover_url`, `embed_url`) and `page` (`sections`, `praise`, `sample`).
+
+```antlers
+{{ loreport:books }}
+    <a href="/books/{{ slug }}"><img src="{{ cover_url }}" alt=""> {{ title }}</a>
+    {{ buttons }}<a href="{{ url }}">{{ label }}</a>{{ /buttons }}
+{{ /loreport:books }}
+
+{{ loreport:all_series }}
+    <h2>{{ name }}</h2> {{ description_html }}
+    {{ books }}{{ title }}{{ if start_here }} (start here){{ /if }}{{ /books }}
+{{ /loreport:all_series }}
+```
+
+In Blade: `<s:loreport:books link="/books/[slug]" />`, or `app(\LorePort\Statamic\Books\Books::class)->books()` for the copy itself.
+
+## Writing progress
+
+Progress bars for the books whose progress you share in LorePort (Writing → a book → "Show readers how it's going"), with the same words LorePort's own pages use ("62% drafted", "In editing"), and the writing events you share, such as 50K November: a bar of its own from a month before it starts until a month after it ends, and a line under the book you're writing for it. Needs Books turned on; no other setting or permission.
+
+```antlers
+{{ loreport:progress }}                                          {{# every book you share, then your writing events #}}
+{{ loreport:progress book="the-ember-crown" words="true" }}      {{# one book (slug or ID), with "55,800 of 90,000 words" #}}
+{{ loreport:progress link="/books/[slug]" events="false" }}
+```
+
+- `book`: one book, by its slug or LorePort ID; writing events then only for that book.
+- `words="true"` adds the word count ("55,800 of 90,000 words") for books with a word goal.
+- `link`: where titles lead. None by default; `link="loreport"` for the book's LorePort page once it's published, or `link="/books/[slug]"` for pages on your site (only for books readers can already see there, so drafts aren't linked).
+- `title="false"` leaves out the titles (one book on its own page, say); `events="false"` leaves out writing events; `assets="false"` the stylesheet.
+- **As a pair:** `{{ books }}` (`book_id`, `slug`, `title`, `line`, `percent`, which is empty without a word goal, `stage`, `stage_label`, `words`, `word_goal`, `url`, `link`, `event`) and `{{ events }}` (`heading`, `line`, `percent`, `won`, `book_id`):
+
+```antlers
+{{ loreport:progress }}
+    {{ books }}<p>{{ title }}: {{ line }}{{ if percent }} <progress max="100" value="{{ percent }}"></progress>{{ /if }}</p>{{ /books }}
+    {{ events }}<p>{{ heading }}: {{ line }}</p>{{ /events }}
+{{ /loreport:progress }}
+```
+
+Progress changes whenever you log words, which sends no webhook, so the site keeps a copy (`storage/app/loreport/progress.json`) and the scheduler refreshes it every hour (`php please loreport:progress`); **Sync now** under LorePort → Settings does it straight away. When the numbers change, Statamic's static cache is cleared (and `BooksChanged` sent), so cached pages catch up within the hour. Without the scheduler, a copy over an hour old is refreshed after a page using it has been sent. Pages never wait on LorePort: while it can't be reached, the last numbers stay.
+
+## Press kit
+
+The press kit you keep in LorePort (Settings → Pen names → Press kit), on your own site for podcast hosts, festivals and the press: bios with Copy buttons, photos, your chosen books with comps, content notes, ISBNs and praise, talking points, questions to ask, where you've been heard, your newsletter's numbers if you show them, and your press address (as character references, so address-collecting bots don't find it). While the kit is public in LorePort it also offers the zip of photos and covers and the one-page sheet. If you keep your press kit elsewhere, the tag links there. It's the Books pen name's kit (the first, with every pen name). Needs Books turned on.
+
+```antlers
+{{ loreport:press_kit }}
+{{ loreport:press_kit books="false" downloads="false" }}
+```
+
+- `books="false"` leaves out the books; `downloads="false"` the zip and sheet buttons; `assets="false"` the stylesheet. The Copy buttons' small script is included once per page.
+- **As a pair:** `own` (true when you keep your kit elsewhere, at `url`), `bios` (`length`, `label`, `text`), `facts`, `photos` (`url`, `credit`), `books` (`title`, `series`, `release_date`, `pitch`, `blurb_html`, `comps`, `content_notes`, `cover_url`, `isbns`, `praise` with `quote` and `by`, `url`), `topics`, `questions` and `appearances` (each also as `..._html`, escaped with web addresses as links), `contact` (`label`, `email`, and `email_html` as character references), `numbers` (`readers`, `open_rate`), `download_url`, `sheet_url`.
+
+The copy (`storage/app/loreport/press-kit.json`) is refreshed every three hours by the same scheduled command, and by **Sync now**; static caching is handled as for progress. Text is kept as plain text and the books' blurbs are filtered like the other books' when copied.
+
+In Blade: `<s:loreport:progress words="true" />` and `<s:loreport:press_kit :books="false" />`.
 
 ## Blade
 
@@ -212,7 +319,18 @@ The consent statement comes from the list in LorePort, so give each language's s
 
 ## Spam and limits
 
-Signup forms use a hidden honeypot field, a signed token that also spots bots posting within two seconds, and a limit of five signups per IP address in ten minutes (`config/loreport.php`). They don't use Laravel's CSRF token, which goes stale on statically cached pages, so the form works with full static caching.
+Signup forms use a hidden honeypot field, a signed token that also spots bots posting within two seconds, and a limit of five signups per IP address in ten minutes (`config/loreport.php`). They don't use Laravel's CSRF token, which goes stale on statically cached pages, so the form works with half and full static caching and needs no `{{ nocache }}`. A token runs out 30 days after the page was made; since a cached page can be older than that, the form's script swaps a token over a week old for a fresh one (`/!/loreport/token`) before sending. Custom markup forms (the tag pair) and readers without JavaScript keep the 30 days.
+
+### Turnstile
+
+Bots that load the page, wait, and post strangers' addresses from many IP addresses get past all of that, and each one makes LorePort send a confirmation email in your name. To stop them, add Cloudflare Turnstile (free, and most readers see nothing): in Cloudflare, add a Turnstile widget for your site's domain, then put its keys in `.env`:
+
+```ini
+LOREPORT_TURNSTILE_SITE_KEY=0x...
+LOREPORT_TURNSTILE_SECRET=0x...
+```
+
+Every LorePort form then carries the widget (custom markup gets it in `{{ fields }}`), and a signup is sent to LorePort only once Cloudflare says the reader passed. With Turnstile on, readers need JavaScript to sign up. If Cloudflare can't be reached, signups go ahead, with the limits above. For a Statamic form that signs people up (see [Statamic forms](#statamic-forms)), put `{{ loreport:turnstile }}` inside the form's markup: with Turnstile on, nobody is signed up from a form without a passing answer (the message itself is still saved, and the site's log says why).
 
 ## When LorePort can't be reached
 
@@ -233,6 +351,8 @@ Signups send the reader's email address, name (if given), IP address and browser
 
 > When you sign up for our newsletter, your email address, name, IP address and browser are sent to LorePort, our newsletter service, to send you the newsletter and keep a record of your consent. If LorePort can't be reached at that moment, these details are kept on this website for up to a week until they can be sent.
 
+Books doesn't send anything about readers: it only copies your books from LorePort. With [Turnstile](#turnstile) on, Cloudflare's widget runs in the reader's browser and the addon sends its answer and the reader's IP address to Cloudflare to check it: name Cloudflare in your privacy policy too.
+
 ## Configuration
 
 Publish the config file to change the defaults:
@@ -247,8 +367,9 @@ php artisan vendor:publish --tag=loreport-config
 | `LOREPORT_API_URL` | LorePort's address. Change it only to test against a development copy. |
 | `timeout` | Seconds to wait for LorePort (8). |
 | `signups_per_ip` | Signups per IP address in ten minutes (5). |
-| `signups_per_hour` | Signups from the whole site in an hour, forms and Statamic forms together (100), so a bot with many addresses can't make LorePort email strangers in your name. The same address isn't sent twice in ten minutes, and a form shown more than 30 days ago asks the reader to reload the page. |
+| `signups_per_hour` | Signups from the whole site in an hour, forms and Statamic forms together (100), so a bot with many addresses can't make LorePort email strangers in your name. The same address isn't sent twice in ten minutes, and a form shown more than 30 days ago asks the reader to reload the page (the built-in forms renew their token first, so cached pages are fine). |
 | `retry_days` | How long waiting signups are retried (7). |
+| `turnstile` | Cloudflare Turnstile's `site_key` and `secret` (`LOREPORT_TURNSTILE_SITE_KEY`, `LOREPORT_TURNSTILE_SECRET`). See [Turnstile](#turnstile). |
 
 ## The control panel
 
@@ -269,7 +390,7 @@ For the **dashboard widget**, add it in `config/statamic/cp.php`:
 
 ## Permissions
 
-Super users see everything. For other roles, **Use LorePort** shows the LorePort pages and widget (in the frame they act in LorePort as the person who created the API key, so give it only to people who should manage your newsletter), and **Edit LorePort settings** allows changing the settings.
+Super users see everything. For other roles, **Use LorePort** shows the LorePort pages and widget (in the frame they act in LorePort as the person who created the API key, so give it only to people who should manage your newsletter), and **Edit LorePort settings** allows changing the settings and importing past form submissions.
 
 ## Developing
 

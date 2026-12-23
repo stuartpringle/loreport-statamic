@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\Http;
  */
 class Client
 {
-    public const VERSION = '0.3.0';
+    public const VERSION = '0.4.0';
 
     private const LISTS_CACHE = 'loreport.lists';
 
@@ -136,8 +136,36 @@ class Client
         return null;
     }
 
+    /**
+     * The account's pen names (for the Books settings), kept for ten minutes.
+     * Needs lists:read; without it the list is empty and Books shows every pen name.
+     *
+     * @return list<array{id: string, name: string}>
+     */
+    public function penNames(): array
+    {
+        if (! $this->configured()) {
+            return [];
+        }
+        $cached = Cache::get('loreport.pen_names');
+        if (is_array($cached)) {
+            return $cached;
+        }
+        $response = $this->request('GET', 'pen-names', null, 5);
+        $names = [];
+        foreach ((array) ($response['status'] === 200 ? ($response['body']['data'] ?? []) : []) as $pen) {
+            if (is_array($pen) && is_string($pen['id'] ?? null)) {
+                $names[] = ['id' => $pen['id'], 'name' => (string) ($pen['name'] ?? $pen['id'])];
+            }
+        }
+        Cache::put('loreport.pen_names', $names, now()->addMinutes($response['status'] === 200 ? 10 : 1));
+
+        return $names;
+    }
+
     public function forgetLists(): void
     {
+        Cache::forget('loreport.pen_names');
         Cache::forget(self::LISTS_CACHE);
         Cache::forget(self::LISTS_CACHE.'.fresh');
         Cache::forget(self::LISTS_CACHE.'.failed');

@@ -42,7 +42,7 @@ tabs:
               instructions: 'Added in LorePort to everyone who signs up on this site (for example "Website"), on top of a form''s own tags="..." parameter. New tags are created in LorePort.'
       -
         display: Popup
-        instructions: 'Used by {{ loreport:popup }} (put it once in your layout) unless the tag says otherwise. Any button or link with data-loreport-open, or a link to #loreport-popup, opens it.'
+        instructions: 'Used by {{ loreport:popup }} (put it once in your layout) unless the tag says otherwise. Any button or link with data-loreport-open, or a link to #loreport-popup, opens it. To see it, open your site with ?loreport_popup=preview on the address.'
         fields:
           -
             handle: popup_title
@@ -56,7 +56,7 @@ tabs:
             field:
               type: integer
               display: 'Open on its own after (seconds)'
-              instructions: '0: only when someone clicks a button. Once someone closes it or signs up, it won''t open on its own for them for 30 days.'
+              instructions: '0: only when someone clicks a button or link (or with "when they move to leave" below). On phones and tablets the setting below is used instead.'
               default: 0
               min: 0
               width: 50
@@ -66,6 +66,91 @@ tabs:
               type: text
               display: Description
               placeholder: 'New books first, early chapters and the occasional giveaway.'
+          -
+            handle: popup_exit_intent
+            field:
+              type: toggle
+              display: 'Also when they move to leave'
+              instructions: 'On computers: opens when the pointer leaves the top of the window, after a few seconds on the page.'
+              width: 50
+          -
+            handle: popup_touch_delay
+            field:
+              type: integer
+              display: 'On phones and tablets: after (seconds)'
+              instructions: 'Phones and tablets wait longer, and never on the first page of a visit (Google ranks a page lower when a popup covers it as soon as someone arrives from a search). 0: never on its own.'
+              default: 30
+              min: 0
+              width: 50
+          -
+            handle: popup_touch_views
+            field:
+              type: integer
+              display: 'On phones and tablets: from page'
+              instructions: 'Which page of the visit it can first open on.'
+              default: 2
+              min: 1
+              width: 50
+          -
+            handle: popup_dismiss_days
+            field:
+              type: integer
+              display: 'After someone closes it, stay away for (days)'
+              instructions: '0: it can open on its own again on their next page.'
+              default: 7
+              min: 0
+              width: 50
+          -
+            handle: popup_signed_up_days
+            field:
+              type: integer
+              display: 'After someone signs up, stay away for (days)'
+              instructions: 'Through any LorePort form on this site, or arriving from one of your LorePort newsletters.'
+              default: 365
+              min: 1
+              width: 50
+              if:
+                popup_signed_up_always: 'not true'
+          -
+            handle: popup_signed_up_always
+            field:
+              type: toggle
+              display: 'After someone signs up, never again'
+              width: 50
+          -
+            handle: popup_skip
+            field:
+              type: textarea
+              display: 'Never open on its own on'
+              instructions: 'Paths, one per line, with * for anything: /contact, /shop/*. Buttons still open it there. It also never opens on its own on a page that already has a signup form.'
+          -
+            handle: popup_image
+            field:
+              type: text
+              display: Image
+              instructions: 'Shown beside the form (above it on phones): an image address, such as /assets/cover.jpg, or an asset as container::path.'
+              width: 50
+          -
+            handle: popup_book
+            field:
+              type: text
+              display: 'Or a book''s cover'
+              instructions: 'The slug of one of your LorePort books (with Books turned on): its cover is shown instead.'
+              width: 50
+          -
+            handle: popup_note
+            field:
+              type: text
+              display: 'Note under the form'
+              placeholder: 'No spam, unsubscribe any time. See our {privacy policy}.'
+              instructions: 'Words in {braces} link to the privacy policy. <em>, <strong> and <br> are allowed.'
+          -
+            handle: popup_privacy_url
+            field:
+              type: text
+              display: 'Privacy policy address'
+              placeholder: /privacy
+              width: 50
       -
         display: 'Statamic forms'
         instructions: 'Sign people up when they send one of this site''s forms and tick its consent checkbox. Add a checkbox or toggle field to the form first (for example "subscribe", labelled "Email me news about new books"). People who don''t tick it are never signed up.'
@@ -126,3 +211,23 @@ tabs:
                     type: taggable
                     display: Tags
                     instructions: 'LorePort tags for people who sign up through this form (for example "Contact form").'
+      -
+        display: Books
+        instructions: 'Show your books and series from LorePort on this site, kept up to date as you edit them in LorePort. The site keeps its own copy (and the covers), so pages never wait on LorePort. Needs a key with "Read books" (books:read), and this site''s address set as the key''s website in LorePort.'
+        fields:
+          -
+            handle: books_enabled
+            field:
+              type: toggle
+              display: 'Show my books'
+              instructions: 'Then use {{ loreport:books }}, {{ loreport:book }} and {{ loreport:series }} in your templates (see LorePort → Settings).'
+              default: false
+          -
+            handle: books_pen_name
+            field:
+              type: loreport_pen_name
+              display: 'Pen name'
+              instructions: 'Only this pen name''s books. Leave empty for every pen name.'
+              placeholder: 'Every pen name'
+              if:
+                books_enabled: true

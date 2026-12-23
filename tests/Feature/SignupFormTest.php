@@ -272,6 +272,66 @@ class SignupFormTest extends TestCase
         Http::assertSentCount(2); // the lists, and one signup
     }
 
+    public function test_turnstile_stops_bots_when_its_keys_are_set(): void
+    {
+        $verdict = ['success' => true];
+        $cloudflareDown = false;
+        Http::fake(['challenges.cloudflare.com/*' => function () use (&$verdict, &$cloudflareDown) {
+            return $cloudflareDown ? Http::response('', 503) : Http::response($verdict);
+        }]);
+        $this->fakeLorePort();
+        $this->settings(['default_list' => 'list_fantasy']);
+
+        // Off without keys: no widget, nothing asked.
+        $this->assertStringNotContainsString('cf-turnstile', $this->antlers('{{ loreport:form }}'));
+        $this->signup()->assertOk();
+        Http::assertNotSent(fn (Request $request) => str_contains($request->url(), 'challenges.cloudflare.com'));
+
+        config(['loreport.turnstile' => ['site_key' => '1x00000000000000000000AA', 'secret' => 'test-secret']]);
+        $this->app->forgetScopedInstances();
+        $html = $this->antlers('{{ loreport:form }}');
+        $this->assertStringContainsString('class="loreport-signup__turnstile cf-turnstile" data-sitekey="1x00000000000000000000AA"', $html);
+        $this->assertStringContainsString('challenges.cloudflare.com/turnstile/v0/api.js', $html);
+        $this->assertStringContainsString('cf-turnstile', $this->antlers('{{ loreport:form }}{{ fields }}{{ /loreport:form }}'), 'Custom markup gets it in {{ fields }}.');
+
+        // No answer, or a failed one: refused, and nothing reaches LorePort.
+        $this->signup(['loreport_email' => 'a@readers.test'])->assertStatus(400)->assertJson(['status' => 'robot']);
+        $verdict = ['success' => false, 'error-codes' => ['invalid-input-response']];
+        $this->signup(['loreport_email' => 'b@readers.test', 'cf-turnstile-response' => 'bad'])->assertStatus(400)->assertJson(['status' => 'robot']);
+        Http::assertNotSent(fn (Request $request) => str_ends_with($request->url(), '/signups') && in_array($request['email'], ['a@readers.test', 'b@readers.test'], true));
+
+        // A good answer goes through, checked with the secret and the reader's IP.
+        $verdict = ['success' => true];
+        $this->signup(['loreport_email' => 'c@readers.test', 'cf-turnstile-response' => 'good'])->assertOk();
+        Http::assertSent(fn (Request $request) => str_contains($request->url(), 'siteverify') && $request['secret'] === 'test-secret' && $request['response'] === 'good' && $request['remoteip'] === '127.0.0.1');
+        Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/signups') && $request['email'] === 'c@readers.test');
+
+        // Cloudflare down: readers aren't all turned away (the limits still apply).
+        $cloudflareDown = true;
+        $this->signup(['loreport_email' => 'd@readers.test', 'cf-turnstile-response' => 'any'])->assertOk();
+    }
+
+    public function test_a_form_on_an_old_cached_page_gets_a_fresh_token(): void
+    {
+        $this->fakeLorePort();
+        // Statamic's half cache keeps a page until its content changes: this form was made 90 days ago.
+        $old = FormToken::make('list_fantasy', now()->subDays(90)->getTimestamp(), ['Signal']);
+        $this->assertNull(FormToken::read($old));
+
+        $fresh = $this->postJson('/!/loreport/token', ['loreport_token' => $old])
+            ->assertOk()->assertHeader('Cache-Control', 'no-store, private')->json('token');
+        $read = FormToken::read($fresh);
+        $this->assertSame(['list_fantasy', ['Signal']], [$read['list_id'], $read['tags']], 'Same list and tags.');
+
+        // Sent straight away with the new token: not taken for a bot.
+        $this->signup(['loreport_token' => $fresh])->assertOk()->assertJson(['status' => 'pending']);
+        Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/signups') && $request['tags'] === ['Signal']);
+
+        // Only a token this site signed can be renewed.
+        $this->postJson('/!/loreport/token', ['loreport_token' => substr($old, 0, -2).'xx'])->assertStatus(422)->assertJson(['token' => null]);
+        $this->postJson('/!/loreport/token', [])->assertStatus(422);
+    }
+
     public function test_the_whole_site_has_a_limit_an_hour(): void
     {
         $this->fakeLorePort();

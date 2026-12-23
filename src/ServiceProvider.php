@@ -3,14 +3,25 @@
 namespace LorePort\Statamic;
 
 use Illuminate\Console\Scheduling\Schedule;
+use LorePort\Statamic\Books\Books;
+use LorePort\Statamic\Books\BookSync;
+use LorePort\Statamic\Books\BookWebhook;
+use LorePort\Statamic\Books\PressKit;
+use LorePort\Statamic\Books\Progress;
+use LorePort\Statamic\Console\ImportForm;
+use LorePort\Statamic\Console\RefreshProgress;
 use LorePort\Statamic\Console\RetrySignups;
+use LorePort\Statamic\Console\SyncBooks;
 use LorePort\Statamic\Fieldtypes\LorePortList;
+use LorePort\Statamic\Fieldtypes\LorePortPenName;
+use LorePort\Statamic\Listeners\BooksSettingsChanged;
 use LorePort\Statamic\Listeners\SubscribeFromForm;
 use LorePort\Statamic\Signups\FormRenderer;
 use LorePort\Statamic\Signups\RetryQueue;
 use LorePort\Statamic\Signups\Signups;
 use LorePort\Statamic\Tags\LorePort;
 use LorePort\Statamic\Widgets\LorePortWidget;
+use Statamic\Events\AddonSettingsSaved;
 use Statamic\Events\SubmissionCreated;
 use Statamic\Facades\CP\Nav;
 use Statamic\Facades\Permission;
@@ -26,14 +37,15 @@ class ServiceProvider extends AddonServiceProvider
 
     protected $tags = [LorePort::class];
 
-    protected $fieldtypes = [LorePortList::class];
+    protected $fieldtypes = [LorePortList::class, LorePortPenName::class];
 
     protected $widgets = [LorePortWidget::class];
 
-    protected $commands = [RetrySignups::class];
+    protected $commands = [RetrySignups::class, SyncBooks::class, RefreshProgress::class, ImportForm::class];
 
     protected $listen = [
         SubmissionCreated::class => [SubscribeFromForm::class],
+        AddonSettingsSaved::class => [BooksSettingsChanged::class],
     ];
 
     protected $routes = [
@@ -49,6 +61,11 @@ class ServiceProvider extends AddonServiceProvider
         $this->app->singleton(RetryQueue::class);
         $this->app->singleton(Signups::class);
         $this->app->singleton(Stats::class);
+        $this->app->scoped(Books::class); // read once per request
+        $this->app->bind(BookSync::class);
+        $this->app->bind(BookWebhook::class);
+        $this->app->scoped(Progress::class);
+        $this->app->scoped(PressKit::class);
         // One per request, so each form on a page gets its own number.
         $this->app->scoped(FormRenderer::class);
     }
@@ -72,5 +89,9 @@ class ServiceProvider extends AddonServiceProvider
     protected function schedule(Schedule $schedule): void
     {
         $schedule->command('loreport:retry')->everyFiveMinutes()->withoutOverlapping();
+        // A backup for missed webhooks; does nothing while Books is off.
+        $schedule->command('loreport:books')->cron('17 */3 * * *')->withoutOverlapping();
+        // Writing progress and the press kit change without a webhook: hourly, so cached pages catch up.
+        $schedule->command('loreport:progress')->cron('47 * * * *')->withoutOverlapping();
     }
 }
